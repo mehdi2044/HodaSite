@@ -1,3 +1,17 @@
+## PR90 Fidelity v2 — isolated, owner-authorized, 2026-11-25
+
+Issue41 approval7169164440 permits local refinement after Vee's design report.
+Frozen472dff3/C9 and all existing previews remain unchanged. Semantic attributes
+distinguish PHOTO banner from contained CuratedShop; production CSS, assets,
+geometry, prices and commerce are unchanged. G3/H1/H11 have measurable v2
+contracts with retained executable prototype/v1 rules and strict Stage metadata.
+Positive/negative geometry, Stage and real-DOM tests must prove meaningful
+failures. Full-content captures account for the internal Scrollport using
+coordinate-logged1:1 tiles, not a viewport mislabelled as a full page.
+Validation results and exact local SHA/Build are recorded in Issue41; this is
+not new public CI, independent review, visual owner acceptance or D70 completion.
+No push, PR, main change, merge, active-data migration or public deployment.
+
 ## PR90 blocker candidate — local only, 2026-11-25
 
 Owner authorized a separate candidate, not a push or Ready transition. Native

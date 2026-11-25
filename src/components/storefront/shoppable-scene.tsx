@@ -399,6 +399,14 @@ export function ShoppableScene({
       className="shoppable-scene"
       data-testid="shoppable-scene"
       data-moda4={presentation === "look" ? "shop-the-look" : undefined}
+      data-moda4-shop-kind={
+        presentation === "look"
+          ? view.mode === "PHOTO"
+            ? "photo-banner"
+            : "composite-banner"
+          : undefined
+      }
+      data-scene-mode={view.mode}
       data-presentation={presentation}
       data-scene-id={view.id}
       data-scene-confirmation={

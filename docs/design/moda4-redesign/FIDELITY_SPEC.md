@@ -1,5 +1,9 @@
 # MODA4 visual-fidelity contract (binding for every storefront PR)
 
+**Current app supplement (owner2026-11-25):** [versioned v2 G3/H1/H11](FIDELITY_CONTRACT_V2.md)
+supersedes only the three corresponding v1 rules below. All other rules remain.
+The original prototype/v1 measurements remain a traceable historical target.
+
 > **خلاصه برای مهدی و وی‌بانو:** نسخهٔ فعلی Codex فقط **۴۴ از ۱۴۶** معیار ظاهری نمونهٔ تأییدشده را دارد؛ نمونه خودش **۱۴۶ از ۱۴۶** را دارد. فونت‌ها طبق انتخاب مالک (D77) هستند و درست کار می‌کنند؛ فاصله در چیدمان و ترکیب صفحه است. این سند می‌گوید Codex دقیقاً چه چیزی را باید عین نمونه بسازد، و آزمون خودکار `pnpm test:fidelity` بدون قضاوت سلیقه‌ای اندازه می‌گیرد که شبیه شده یا نه. تا وقتی این آزمون سبز نشده، کار ظاهری «تمام» حساب نمی‌شود.
 
 **Status:** owner instruction (Mehdi, 2026-10-16): the storefront must look like the approved prototype. This file is the acceptance contract for that instruction. It does **not** change business logic, data model, money, auth or CMS contracts already built in DESIGN-01; it constrains the *presentation* they produce.

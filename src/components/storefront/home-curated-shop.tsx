@@ -56,7 +56,11 @@ export async function HomeCuratedShop({
     Promise.all(looks.map((look) => supportsLookFitting(look.body))),
   ]);
   return (
-    <section className="home-curated-shop" data-moda4="shop-the-look">
+    <section
+      className="home-curated-shop"
+      data-moda4="shop-the-look"
+      data-moda4-shop-kind="curated"
+    >
       <header className="home-experience-heading">
         <div>
           <h2>{localizedValue(block.title, locale)}</h2>

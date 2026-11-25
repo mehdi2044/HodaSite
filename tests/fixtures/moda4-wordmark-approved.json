@@ -1,0 +1,8 @@
+{
+  "label": "MODA4",
+  "viewBox": "-20 -549 8358 2119",
+  "pathCount": 3,
+  "pathsSha256": "be17d1a9dcd7ca1298fe98e5fc1aba6c38d1c74ce89475ecf2025943821d2376",
+  "sourceCommit": "472dff344181920ed2baf55de741cbda50c752a1",
+  "sourceFile": "src/components/storefront/moda-wordmark.tsx"
+}

@@ -1,5 +1,20 @@
 # تصمیم‌های قطعی پروژه (Architecture Decision Records) — v1.2.1
 
+### D81 amendment — local versioned fidelity contracts (2026-11-25)
+
+Owner approval in Issue41 comment7169164440 follows Vee's design assessment
+comment7168914445. For the isolated PR90 candidate only, compact Footer G3
+uses its responsive290px contract; Hero H1 measures actual Scrollport client
+bounds; H11 distinguishes PHOTO full-bleed from contained CuratedShop using
+semantic DOM hooks. Replace these three measured contracts with documented v2
+and real positive/negative tests; retain v1 for historical prototype inspection.
+All other146 measurement identities and stage completeness checks remain.
+No design, CSS, catalog, money, media/geometry or schema change is authorized
+without demonstrated necessity. Same-data/route/locale/viewport full-content
+captures must account for the internal scroll container. This does not authorize
+push, new CI, PR state changes, merge, main changes or public deployment.
+See design/moda4-redesign/FIDELITY_CONTRACT_V2.md. D70 remains open.
+
 ### Next.js 16 and Living Rail acceptance candidate — D82 (2026-11-17)
 
 Mehdi requested a local comparison and acceptance preview for Next.js 16.4.6 and React 19.3.1 on the approved Living Rail lineage. D02 remains the production baseline. Record the dependency pins, cache-expiration behavior and production-build options in the candidate. Check URL normalization, middleware, authentication, catalog, editorial publication, fitting and the full purchase flow on a separate PostgreSQL copy and media path.
