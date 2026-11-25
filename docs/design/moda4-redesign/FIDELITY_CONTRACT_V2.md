@@ -45,7 +45,10 @@ heading. Its width is min(1320px,clientWidth), centered in the client area withi
 1px. Its existing padding and products/commerce remain. Both contracts check
 visible controls inside the section; wrong kind/mode/structure or out-of-bounds
 CTA fails. Seed exercises PHOTO; independent restored approved content exercises
-curated. No conditional assertion accepts whichever arbitrary width is present.
+curated. Both require an actual primary purchase CTA and numeric visible product
+prices, not merely an unrelated header link; negative DOM tests remove each
+independently and require a failing result while the other links remain.
+No conditional assertion accepts whichever arbitrary width is present.
 
 ## Capture and historical traceability
 

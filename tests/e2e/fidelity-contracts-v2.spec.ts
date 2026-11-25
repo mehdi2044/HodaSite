@@ -195,6 +195,35 @@ for (const [locale, market] of locales)
       const shop = page.locator('[data-moda4="shop-the-look"]'),
         kind = await shop.getAttribute("data-moda4-shop-kind");
       expect((await measureShop(page)).pass).toBe(true);
+      for (const selector of [
+        ".moda-look-copy [data-moda4-cta], .scene-price-list button, .home-look-commerce .editorial-total button",
+        ".scene-pin-price bdi, .scene-price-list .moda-price bdi, .home-look-commerce .editorial-piece > p",
+      ]) {
+        const nodes = shop.locator(selector),
+          styles = await nodes.evaluateAll((elements) =>
+            elements.map((el) => el.getAttribute("style")),
+          );
+        await nodes.evaluateAll((elements) =>
+          elements.forEach((el) =>
+            (el as HTMLElement).style.setProperty(
+              "display",
+              "none",
+              "important",
+            ),
+          ),
+        );
+        expect((await measureShop(page)).pass).toBe(false);
+        await nodes.evaluateAll(
+          (elements, original) =>
+            elements.forEach((el, i) =>
+              original[i] === null
+                ? el.removeAttribute("style")
+                : el.setAttribute("style", original[i]!),
+            ),
+          styles,
+        );
+        expect((await measureShop(page)).pass).toBe(true);
+      }
       await shop.evaluate(
         (el, k) =>
           el.setAttribute(

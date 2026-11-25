@@ -115,6 +115,8 @@ describe("owner-approved v2 geometry, independent measurements", () => {
     it(`rejects footer ${name}`, () =>
       expect(compactFooter({ ...footer, ...patch }).pass).toBe(false));
   const banner: ShopMeasurement = {
+    primaryCtaPresent: true,
+    visiblePrices: 3,
     kind: "photo-banner",
     mode: "PHOTO",
     box: { x: 15, y: 1000, width: 1425, height: 720 },
@@ -147,6 +149,11 @@ describe("owner-approved v2 geometry, independent measurements", () => {
       { ...curated, controls: [{ x: 1400, y: 1100, width: 80, height: 44 }] },
     ],
     ["missing CTA", { ...banner, controls: [] }],
+    [
+      "primary purchase CTA missing but other links remain",
+      { ...banner, primaryCtaPresent: false },
+    ],
+    ["prices missing but CTA remains", { ...curated, visiblePrices: 0 }],
   ] satisfies [string, ShopMeasurement][])
     it(`rejects Shop ${name}`, () => expect(shopGeometry(m).pass).toBe(false));
 });

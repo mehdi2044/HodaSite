@@ -81,6 +81,8 @@ export function compactFooter(m: FooterMeasurement): Verdict {
 }
 
 export type ShopMeasurement = {
+  primaryCtaPresent: boolean;
+  visiblePrices: number;
   kind: string | null;
   mode: string | null;
   box: Box;
@@ -97,10 +99,12 @@ export function shopGeometry(m: ShopMeasurement): Verdict {
         m.mode === "PHOTO" &&
         m.bannerStructure &&
         !m.curatedStructure &&
+        m.primaryCtaPresent &&
+        m.visiblePrices > 0 &&
         full.pass &&
         m.controls.length > 0 &&
         m.controls.every((c) => contains(m.box, c)),
-      detail: `PHOTO: ${full.detail}; mode=${m.mode}, banner=${m.bannerStructure}, controls=${m.controls.length}`,
+      detail: `PHOTO: ${full.detail}; mode=${m.mode}, banner=${m.bannerStructure}, controls=${m.controls.length}, primaryCTA=${m.primaryCtaPresent}, prices=${m.visiblePrices}`,
     };
   }
   if (m.kind === "curated") {
@@ -111,12 +115,14 @@ export function shopGeometry(m: ShopMeasurement): Verdict {
       pass:
         m.curatedStructure &&
         !m.bannerStructure &&
+        m.primaryCtaPresent &&
+        m.visiblePrices > 0 &&
         finite(m.box) &&
         Math.abs(m.box.width - width) <= 1 &&
         Math.abs(m.box.x - left) <= 1 &&
         m.controls.length > 0 &&
         m.controls.every((c) => contains(m.box, c)),
-      detail: `CURATED: x=${m.box.x} width=${m.box.width}; expected x=${left} width=${width}, structure=${m.curatedStructure}, controls=${m.controls.length}`,
+      detail: `CURATED: x=${m.box.x} width=${m.box.width}; expected x=${left} width=${width}, structure=${m.curatedStructure}, controls=${m.controls.length}, primaryCTA=${m.primaryCtaPresent}, prices=${m.visiblePrices}`,
     };
   }
   return {
@@ -162,6 +168,28 @@ export async function measureShop(page: Page) {
     };
   const m = await measureLayout(page, '[data-moda4="shop-the-look"]');
   const extra = await sections.evaluate((el) => {
+    const visible = (node: Element) => {
+      const r = node.getBoundingClientRect(),
+        css = getComputedStyle(node);
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        css.visibility !== "hidden" &&
+        Number(css.opacity) > 0
+      );
+    };
+    const primaryCtaPresent = Array.from(
+      el.querySelectorAll(
+        ".moda-look-copy [data-moda4-cta], .scene-price-list button, .home-look-commerce .editorial-total button",
+      ),
+    ).some(visible);
+    const visiblePrices = Array.from(
+      el.querySelectorAll(
+        ".scene-pin-price bdi, .scene-price-list .moda-price bdi, .home-look-commerce .editorial-piece > p",
+      ),
+    ).filter(
+      (node) => visible(node) && /\p{N}/u.test(node.textContent ?? ""),
+    ).length;
     const controls = Array.from(el.querySelectorAll("a,button,input,select"))
       .map((e) => {
         const r = e.getBoundingClientRect();
@@ -169,6 +197,8 @@ export async function measureShop(page: Page) {
       })
       .filter((r) => r.width > 0 && r.height > 0);
     return {
+      primaryCtaPresent,
+      visiblePrices,
       kind: el.getAttribute("data-moda4-shop-kind"),
       mode: el.getAttribute("data-scene-mode"),
       curatedStructure:
