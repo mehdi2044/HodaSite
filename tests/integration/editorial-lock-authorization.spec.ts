@@ -1,5 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/db", async (importOriginal) => {
+  const { isolatedTestDatabaseUrl } =
+    await import("../helpers/isolated-database");
+  const url = isolatedTestDatabaseUrl(
+    process.env.EDITORIAL_TEST_DATABASE_URL,
+    process.env.TEST_DATABASE_URL,
+    "Editorial lock authorization",
+  );
+  if (!url) return importOriginal<typeof import("@/lib/db")>();
+  const { PrismaClient } = await import("@prisma/client");
+  return { db: new PrismaClient({ datasources: { db: { url } } }) };
+});
 import { db } from "@/lib/db";
 import { ForbiddenError } from "@/modules/access";
 import {

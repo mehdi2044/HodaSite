@@ -28,6 +28,18 @@ vi.mock("@/lib/request-context", () => ({
 vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => ({ value: state.token }), set: vi.fn() }),
 }));
+vi.mock("@/lib/db", async (importOriginal) => {
+  const { isolatedTestDatabaseUrl } =
+    await import("../helpers/isolated-database");
+  const url = isolatedTestDatabaseUrl(
+    process.env.FITTING_EXCHANGE_TEST_DATABASE_URL,
+    process.env.TEST_DATABASE_URL,
+    "Checkout fitting lock order",
+  );
+  if (!url) return importOriginal<typeof import("@/lib/db")>();
+  const { PrismaClient } = await import("@prisma/client");
+  return { db: new PrismaClient({ datasources: { db: { url } } }) };
+});
 import { db } from "@/lib/db";
 import { placeOrder, addressSchema } from "@/modules/checkout";
 import { quoteCart } from "@/modules/fees";
