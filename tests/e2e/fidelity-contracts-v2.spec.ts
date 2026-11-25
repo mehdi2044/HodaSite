@@ -96,14 +96,25 @@ for (const [locale, market] of locales)
       expect(await decision(page)).toEqual([false]);
       const links = footer.locator("nav a");
       expect(await links.count()).toBeGreaterThan(0);
+      const destinations = new Set<string>();
       for (const link of await links.all()) {
         await hit(link);
         const href = await link.getAttribute("href");
         expect(href).toBeTruthy();
         if (href?.startsWith("/") && !href.includes("#")) {
-          const response = await page.request.get(href);
-          expect(response.status(), href).toBe(200);
+          destinations.add(href);
         }
+      }
+      // Requests are independent of the per-control hit tests. Bound concurrency
+      // at two and deduplicate URLs while retaining every DOM/control check.
+      const urls = [...destinations];
+      for (let i = 0; i < urls.length; i += 2) {
+        await Promise.all(
+          urls.slice(i, i + 2).map(async (href) => {
+            const response = await page.request.get(href);
+            expect(response.status(), href).toBe(200);
+          }),
+        );
       }
       await page.screenshot({ path: info.outputPath("footer-viewport.png") });
     });

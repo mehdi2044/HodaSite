@@ -82,3 +82,9 @@ outer page to conceal an actual escaped control. The primary purchase CTA must
 be fully painted and inside the section. Browser tests scroll/focus all tabs and
 size controls using native behavior, activate tabs by keyboard, and prove an
 escaped primary CTA fails before restoring it. No production CSS is changed.
+
+Footer browser checks retain the original 30s deadline and every control hit test.
+Independent destination GETs are deduplicated and run in batches of two; serial
+rechecking of duplicate URLs previously consumed the combined consent/link test
+budget. The initial timeout and subsequent rebuild interference remain recorded.
+This is harness scheduling, not a claim to fix historical Cookie/runtime faults.
