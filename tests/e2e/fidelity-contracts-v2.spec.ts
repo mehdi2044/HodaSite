@@ -195,6 +195,49 @@ for (const [locale, market] of locales)
       const shop = page.locator('[data-moda4="shop-the-look"]'),
         kind = await shop.getAttribute("data-moda4-shop-kind");
       expect((await measureShop(page)).pass).toBe(true);
+      if (kind === "curated") {
+        const tabs = shop.locator(".home-look-tabs button");
+        for (const tab of await tabs.all()) {
+          await hit(tab);
+          await tab.focus();
+          await page.keyboard.press("Enter");
+          await expect(tab).toHaveAttribute("aria-pressed", "true");
+          expect((await measureShop(page)).pass).toBe(true);
+        }
+        await tabs.first().click();
+        const sizes = shop.locator(
+          ".home-look-studio:visible .home-look-size-select select",
+        );
+        expect(await sizes.count()).toBeGreaterThan(0);
+        for (const size of await sizes.all()) {
+          await hit(size);
+          await size.focus();
+          await expect(size).toBeFocused();
+        }
+        const primary = shop.locator(
+          ".home-look-studio:visible .editorial-total button",
+        );
+        const styles = await primary.evaluateAll((nodes) =>
+          nodes.map((el) => el.getAttribute("style")),
+        );
+        await primary.evaluateAll((nodes) =>
+          nodes.forEach(
+            (el) =>
+              ((el as HTMLElement).style.transform = "translateX(1000px)"),
+          ),
+        );
+        expect((await measureShop(page)).pass).toBe(false);
+        await primary.evaluateAll(
+          (nodes, original) =>
+            nodes.forEach((el, i) =>
+              original[i] === null
+                ? el.removeAttribute("style")
+                : el.setAttribute("style", original[i]!),
+            ),
+          styles,
+        );
+        expect((await measureShop(page)).pass).toBe(true);
+      }
       for (const selector of [
         ".moda-look-copy [data-moda4-cta], .scene-price-list button, .home-look-commerce .editorial-total button",
         ".scene-pin-price bdi, .scene-price-list .moda-price bdi, .home-look-commerce .editorial-piece > p",

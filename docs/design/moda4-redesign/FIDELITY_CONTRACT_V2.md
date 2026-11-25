@@ -44,8 +44,8 @@ to satisfy the PHOTO fixture contract.
 heading. Its width is min(1320px,clientWidth), centered in the client area within
 1px. Its existing padding and products/commerce remain. Both contracts check
 visible controls inside the section; wrong kind/mode/structure or out-of-bounds
-CTA fails. Seed exercises PHOTO; independent restored approved content exercises
-curated. Both require an actual primary purchase CTA and numeric visible product
+CTA fails. Seed and the legacy v32 restore exercise PHOTO; a separate clone of the
+current isolated C9 catalogue exercises curated. Both require an actual primary purchase CTA and numeric visible product
 prices, not merely an unrelated header link; negative DOM tests remove each
 independently and require a failing result while the other links remain.
 No conditional assertion accepts whichever arbitrary width is present.
@@ -72,3 +72,13 @@ No data backfill or migration; revert by selecting the prior code artifact and
 contract files. Source472dff3/C9 and all existing previews remain protected.
 D70 requires future authorized push, same-head CI/review and owner authority;
 local green tests and this contract approval do not grant release/merge.
+
+### Nested native scroll frames
+
+Curated tabs and product cards intentionally scroll horizontally. Measure the
+painted intersection with descendant overflow frames, rather than treating an
+unpainted offscreen tab as escaped content. Do not clip against the Shop root or
+outer page to conceal an actual escaped control. The primary purchase CTA must
+be fully painted and inside the section. Browser tests scroll/focus all tabs and
+size controls using native behavior, activate tabs by keyboard, and prove an
+escaped primary CTA fails before restoring it. No production CSS is changed.

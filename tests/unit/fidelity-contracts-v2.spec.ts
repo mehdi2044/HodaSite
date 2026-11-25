@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  paintedBox,
   compactFooter,
   fullBleed,
   shopGeometry,
@@ -156,4 +157,38 @@ describe("owner-approved v2 geometry, independent measurements", () => {
     ["prices missing but CTA remains", { ...curated, visiblePrices: 0 }],
   ] satisfies [string, ShopMeasurement][])
     it(`rejects Shop ${name}`, () => expect(shopGeometry(m).pass).toBe(false));
+});
+
+describe("native nested horizontal clipping", () => {
+  const frame = {
+    box: { x: 55, y: 100, width: 295, height: 90 },
+    clipX: true,
+    clipY: false,
+  };
+  it("measures the painted part of a partially scrolled tab", () => {
+    expect(
+      paintedBox({ x: 30, y: 110, width: 80, height: 44 }, [frame]),
+    ).toEqual({ x: 55, y: 110, width: 55, height: 44 });
+  });
+  it("excludes fully clipped offscreen carousel controls", () => {
+    expect(
+      paintedBox({ x: -201, y: 110, width: 80, height: 44 }, [frame]),
+    ).toBeNull();
+  });
+  it("does not hide a genuinely escaped control without a clipping ancestor", () => {
+    const escaped = { x: 1000, y: 110, width: 80, height: 44 };
+    expect(paintedBox(escaped, [])).toEqual(escaped);
+  });
+  it("intersects nested frames in both axes", () => {
+    expect(
+      paintedBox({ x: 30, y: 80, width: 100, height: 80 }, [
+        frame,
+        {
+          box: { x: 0, y: 100, width: 200, height: 40 },
+          clipX: false,
+          clipY: true,
+        },
+      ]),
+    ).toEqual({ x: 55, y: 100, width: 75, height: 40 });
+  });
 });

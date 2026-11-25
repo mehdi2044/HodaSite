@@ -4,6 +4,28 @@ import approvedWordmark from "../fixtures/moda4-wordmark-approved.json";
 
 export const CONTRACT_VERSION = "moda4-owner-20261125-v2";
 export type Box = { x: number; y: number; width: number; height: number };
+export type Clip = { box: Box; clipX: boolean; clipY: boolean };
+// Only descendant clipping frames participate; the outer page may be scrolled
+// away from the Shop without changing its logical section geometry.
+export function paintedBox(box: Box, clips: Clip[]): Box | null {
+  let left = box.x,
+    top = box.y,
+    right = box.x + box.width,
+    bottom = box.y + box.height;
+  for (const clip of clips) {
+    if (clip.clipX) {
+      left = Math.max(left, clip.box.x);
+      right = Math.min(right, clip.box.x + clip.box.width);
+    }
+    if (clip.clipY) {
+      top = Math.max(top, clip.box.y);
+      bottom = Math.min(bottom, clip.box.y + clip.box.height);
+    }
+  }
+  return right > left && bottom > top
+    ? { x: left, y: top, width: right - left, height: bottom - top }
+    : null;
+}
 export type Verdict = { pass: boolean; detail: string };
 export type Scrollport = Box & {
   clientWidth: number;
@@ -168,37 +190,56 @@ export async function measureShop(page: Page) {
     };
   const m = await measureLayout(page, '[data-moda4="shop-the-look"]');
   const extra = await sections.evaluate((el) => {
-    const visible = (node: Element) => {
-      const r = node.getBoundingClientRect(),
-        css = getComputedStyle(node);
-      return (
-        r.width > 0 &&
-        r.height > 0 &&
-        css.visibility !== "hidden" &&
-        Number(css.opacity) > 0
-      );
+    const snapshot = (node: Element) => {
+      const r = node.getBoundingClientRect();
+      const box = { x: r.x, y: r.y, width: r.width, height: r.height };
+      const clips: Clip[] = [];
+      let visible = r.width > 0 && r.height > 0;
+      for (let p: Element | null = node; p; p = p.parentElement) {
+        const css = getComputedStyle(p);
+        visible &&=
+          css.display !== "none" &&
+          css.visibility !== "hidden" &&
+          Number(css.opacity) > 0;
+        if (p === el) break;
+        if (p === node || !(p instanceof HTMLElement)) continue;
+        const clipX = /hidden|clip|auto|scroll/.test(css.overflowX);
+        const clipY = /hidden|clip|auto|scroll/.test(css.overflowY);
+        if (clipX || clipY) {
+          const pr = p.getBoundingClientRect();
+          clips.push({
+            box: {
+              x: pr.x + p.clientLeft,
+              y: pr.y + p.clientTop,
+              width: p.clientWidth,
+              height: p.clientHeight,
+            },
+            clipX,
+            clipY,
+          });
+        }
+      }
+      return { box, clips, visible };
     };
-    const primaryCtaPresent = Array.from(
+    const primary = Array.from(
       el.querySelectorAll(
         ".moda-look-copy [data-moda4-cta], .scene-price-list button, .home-look-commerce .editorial-total button",
       ),
-    ).some(visible);
-    const visiblePrices = Array.from(
+    ).map(snapshot);
+    const prices = Array.from(
       el.querySelectorAll(
         ".scene-pin-price bdi, .scene-price-list .moda-price bdi, .home-look-commerce .editorial-piece > p",
       ),
-    ).filter(
-      (node) => visible(node) && /\p{N}/u.test(node.textContent ?? ""),
-    ).length;
-    const controls = Array.from(el.querySelectorAll("a,button,input,select"))
-      .map((e) => {
-        const r = e.getBoundingClientRect();
-        return { x: r.x, y: r.y, width: r.width, height: r.height };
-      })
-      .filter((r) => r.width > 0 && r.height > 0);
+    )
+      .filter((node) => /\p{N}/u.test(node.textContent ?? ""))
+      .map(snapshot);
+    const candidates = Array.from(
+      el.querySelectorAll("a,button,input,select"),
+    ).map(snapshot);
     return {
-      primaryCtaPresent,
-      visiblePrices,
+      primary,
+      prices,
+      candidates,
       kind: el.getAttribute("data-moda4-shop-kind"),
       mode: el.getAttribute("data-scene-mode"),
       curatedStructure:
@@ -207,10 +248,26 @@ export async function measureShop(page: Page) {
       bannerStructure:
         el.matches("section.shoppable-scene") &&
         !!el.querySelector(".scene-photo"),
-      controls,
     };
   });
-  return shopGeometry({ ...m, ...extra });
+  const painted = (candidate: (typeof extra.candidates)[number]) =>
+    candidate.visible ? paintedBox(candidate.box, candidate.clips) : null;
+  const controls = extra.candidates.flatMap((c) => {
+    const box = painted(c);
+    return box ? [box] : [];
+  });
+  const primaryCtaPresent = extra.primary.some((c) => {
+    const box = painted(c);
+    return box !== null && contains(box, c.box) && contains(m.box, c.box);
+  });
+  const visiblePrices = extra.prices.filter((c) => painted(c) !== null).length;
+  return shopGeometry({
+    ...m,
+    ...extra,
+    controls,
+    primaryCtaPresent,
+    visiblePrices,
+  });
 }
 export async function measureFooter(page: Page) {
   const mark = page.locator('[data-moda4="footer-wordmark"]');
