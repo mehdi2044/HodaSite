@@ -85,8 +85,12 @@ export async function placeOrder(
           throw new CommerceError("CART_EMPTY");
         if (cart.revision !== expectedRevision)
           throw new CommerceError("CART_CHANGED");
-        if (cart.items.some((i) => i.variant.product.coinPackCoins))
+        if (cart.items.some((i) => i.variant.product.coinPackCoins)) {
+          // Settings writers take advisory 75105 before the Integration row.
+          // Take the same order before the PAID transition re-enters the lock.
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock_shared(75105)`;
           await tx.$queryRaw`SELECT id FROM "Integration" WHERE key='fitting-room' FOR SHARE`;
+        }
         if (address.country !== cart.market.code)
           throw new CommerceError("ADDRESS_MARKET");
         if (

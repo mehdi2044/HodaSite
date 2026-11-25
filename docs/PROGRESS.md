@@ -1,3 +1,28 @@
+## PR90 blocker candidate — local only, 2026-11-25
+
+Owner authorized a separate candidate, not a push or Ready transition. Native
+PostgreSQL controls reproduce four 40P01 checkout/settings deadlocks and six
+post-lock authorization successes after revocation on the old production code.
+Checkout now takes advisory75105 before its first Integration SHARE lock;
+Editorial repeats the existing permission evaluation through tx after entry
+locks and reference validation, before writes. Transaction/isolation/pool
+options, Decimal behavior and original assertions remain unchanged. Eleven
+focused cases pass; the expanded financial/session/editorial selection passes
+62/0/0 after the security install. Original failures remain preserved.
+
+Prisma stays6.19.3. A narrow version-qualified Effect3.22.1 override follows a
+separate five-command CLI/fresh-migration compatibility probe. Exact production
+high-threshold audit passes; seven Nodemailer moderates remain separately open.
+See reviews/PR90_SECURITY_COMPATIBILITY_FA.md for the pinned-upstream caveat.
+
+The original CI fidelity artifact was downloaded and measured. The compact
+290px footer conflicts with old G3; native scrollbar gutter explains the four
+15px CI width deltas. CuratedShop and photo banner need distinct contracts.
+Owner's current answer is to have Vee inspect the images/document first. No
+fidelity gate, CSS, photograph or geometry was changed. The decision remains
+pending in reviews/PR90_FIDELITY_DECISION_PENDING_FA.md. Final same-head QA is
+recorded externally in Issue41; these preliminary passes do not satisfy D70.
+
 ## MODA4 final P0 gate — isolated investigation, 2026-11-24
 
 Persisted-session follow-up: financeActor previously validated AdminSession

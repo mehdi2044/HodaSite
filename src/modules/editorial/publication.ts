@@ -197,6 +197,7 @@ export async function saveEditorialDraft(
       let entry: EditorialEntry;
       if (input.id) {
         entry = await checkedEntry(tx, input.id, input.version);
+        await assertCan(userId, "content.page.write", undefined, tx);
         if (entry.kind !== body.kind) throw new z.ZodError([]);
         entry = await tx.editorialEntry.update({
           where: { id: entry.id },
@@ -204,6 +205,7 @@ export async function saveEditorialDraft(
         });
       } else {
         const slugs = entrySlugs.parse(input.slugs);
+        await assertCan(userId, "content.page.write", undefined, tx);
         entry = await tx.editorialEntry.create({
           data: {
             kind: body.kind,
@@ -214,6 +216,7 @@ export async function saveEditorialDraft(
         });
       }
       await validateReferences(tx, body, false);
+      await assertCan(userId, "content.page.write", undefined, tx);
       const revision = await append(tx, entry, entry.version, body, userId);
       await audit(tx, userId, "draft", entry.id, {
         revisionId: revision.id,
@@ -239,6 +242,7 @@ export async function publishEditorial(
   return withMutation(() =>
     db.$transaction(async (tx) => {
       const entry = await checkedEntry(tx, input.id, input.version);
+      await assertCan(userId, "content.page.publish", undefined, tx);
       const revision = await tx.editorialRevision.findFirst({
         where: { id: input.revisionId, entryId: entry.id, approvedBy: null },
       });
@@ -252,6 +256,7 @@ export async function publishEditorial(
       )
         throw new RevisionConflictError();
       await validateReferences(tx, editorialContent.parse(revision.body), true);
+      await assertCan(userId, "content.page.publish", undefined, tx);
       await tx.editorialRevision.update({
         where: { id: revision.id },
         data: { approvedBy: userId, visibleFrom: input.date ?? now },
@@ -277,6 +282,7 @@ export async function archiveEditorial(
   return withMutation(() =>
     db.$transaction(async (tx) => {
       await checkedEntry(tx, id, version);
+      await assertCan(userId, "content.page.publish", undefined, tx);
       await tx.editorialEntry.update({
         where: { id },
         data: {
