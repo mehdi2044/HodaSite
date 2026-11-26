@@ -787,7 +787,14 @@ test("server-observed session revocation never projects the former owner's cart"
   const observation = await observe(context, info);
   try {
     const { a } = await start(context, page);
+    await page.bringToFront();
     await page.goto(base + "/en/cart?market=CA");
+    const form = page.locator("main .shop-cart-controls").first();
+    await form.locator('input[name="quantity"]').fill("2");
+    // Stage the input/focus and finish the initial authorized read BEFORE the
+    // fixture revokes the session. This case targets action-observed revocation,
+    // not the separately tested focus/bootstrap-GET revocation interleaving.
+    await expect(badge(page)).toHaveText("3");
     const owned = await db.cart.findFirstOrThrow({
       where: { customerId: a.id },
     });
@@ -795,8 +802,6 @@ test("server-observed session revocation never projects the former owner's cart"
       where: { id: a.id },
       data: { sessionVersion: { increment: 1 } },
     });
-    const form = page.locator("main .shop-cart-controls").first();
-    await form.locator('input[name="quantity"]').fill("2");
     observation.mark("revoked-session.action.submit");
     await form.getByRole("button").click();
     await expect(badge(page)).toHaveText("2", { timeout: 5000 });
