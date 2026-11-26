@@ -1,9 +1,10 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({ set: vi.fn() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ set: state.set }) }));
 import { signalCartIdentityResponse } from "@/modules/cart/identity-server";
 import { CART_IDENTITY_COOKIE } from "@/modules/cart/identity-signal";
 beforeEach(() => state.set.mockClear());
+afterEach(() => vi.unstubAllEnvs());
 it("issues distinct noncredential invalidation hints with no cart or identity payload", async () => {
   vi.stubEnv("APP_URL", "https://example.invalid");
   await signalCartIdentityResponse();

@@ -17,6 +17,12 @@ assertion did not observe persisted=true. Chromium reported no-store and no-stor
 with JS-network-request exclusions, also with its documented feature flag. Keep
 that native assertion intact, separately label simulated lifecycle coverage, and
 do not relax cache headers or claim native BFCache acceptance from synthetic events.
+The existing five OTP-action unit fixtures initially failed because their
+next/headers mock exported headers only. The fixture now permits only the opaque
+identity invalidation cookie, verifies its metadata and post-auth ordering, and
+requires one write on both success and rejection. Every original OTP/redirect/
+market/error assertion is retained. This is separate from historical finance
+failures and from native BFCache eligibility.
 
 ## Newer read during an older action — 2026-11-26
 
