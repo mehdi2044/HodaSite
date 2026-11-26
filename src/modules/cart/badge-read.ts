@@ -20,7 +20,7 @@ export class InvalidBadgeScope extends Error {}
  * coherent committed revision + quantity even if the relation reader was stale.
  * No row locks, transaction/pool changes, writes or client-supplied cart IDs. */
 export async function readCommittedCartProjection(
-  cart: Awaited<ReturnType<typeof readCart>>,
+  cart: Pick<CartBadgeProjection, "id" | "tokenHash"> | null,
 ) {
   if (!cart) return null;
   const rows = await db.$queryRaw<CartBadgeProjection[]>`

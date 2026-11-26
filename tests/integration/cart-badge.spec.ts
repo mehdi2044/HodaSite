@@ -100,57 +100,57 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         where: { id: cart.id },
         include: { items: true },
       });
-      it("projects revision and rows from one committed state after the relation input became stale", async () => {
-        const { cart, variant } = await fixture();
-        const old = await readCart();
-        await changeCart("tr", variant.id, 2);
-        const projection = await readCommittedCartProjection(old);
-        expect(old!.revision).toBe(0);
-        expect(old!.items).toEqual([]);
-        expect(projection!.id).toBe(cart.id);
-        expect(projection!.revision).toBe(1);
-        expect(projection!.items).toEqual([{ quantity: 2 }]);
-      });
-      it("does not expose an uncommitted revision or item change from another connection", async () => {
-        const { cart, variant } = await fixture();
-        await changeCart("tr", variant.id, 1);
-        const authorized = await readCart();
-        let changed!: () => void, release!: () => void;
-        const ready = new Promise<void>((r) => {
-          changed = r;
-        });
-        const gate = new Promise<void>((r) => {
-          release = r;
-        });
-        const transaction = observer.$transaction(async (tx) => {
-          await tx.cart.update({
-            where: { id: cart.id },
-            data: { revision: { increment: 1 } },
-          });
-          await tx.cartItem.updateMany({
-            where: { cartId: cart.id },
-            data: { quantity: 2 },
-          });
-          changed();
-          await gate;
-        });
-        await ready;
-        try {
-          const before = await readCommittedCartProjection(authorized);
-          expect(before!.revision).toBe(1);
-          expect(before!.items).toEqual([{ quantity: 1 }]);
-        } finally {
-          release();
-          await transaction;
-        }
-        const after = await readCommittedCartProjection(authorized);
-        expect(after!.revision).toBe(2);
-        expect(after!.items).toEqual([{ quantity: 2 }]);
-      });
       expect(snapshot.revision).toBe(saved.revision);
       expect(snapshot.totalQuantity).toBe(3);
       expect(saved.items.map((i) => i.quantity)).toEqual([3]);
       expect(actor.cookies.get(CART_BADGE_COOKIE)).toBe(snapshot.scope);
+    });
+    it("projects revision and rows from one committed state after the relation input became stale", async () => {
+      const { cart, variant } = await fixture();
+      const old = await readCart();
+      await changeCart("tr", variant.id, 2);
+      const projection = await readCommittedCartProjection(old);
+      expect(old!.revision).toBe(0);
+      expect(old!.items).toEqual([]);
+      expect(projection!.id).toBe(cart.id);
+      expect(projection!.revision).toBe(1);
+      expect(projection!.items).toEqual([{ quantity: 2 }]);
+    });
+    it("does not expose an uncommitted revision or item change from another connection", async () => {
+      const { cart, variant } = await fixture();
+      await changeCart("tr", variant.id, 1);
+      const authorized = await readCart();
+      let changed!: () => void, release!: () => void;
+      const ready = new Promise<void>((r) => {
+        changed = r;
+      });
+      const gate = new Promise<void>((r) => {
+        release = r;
+      });
+      const transaction = observer.$transaction(async (tx) => {
+        await tx.cart.update({
+          where: { id: cart.id },
+          data: { revision: { increment: 1 } },
+        });
+        await tx.cartItem.updateMany({
+          where: { cartId: cart.id },
+          data: { quantity: 2 },
+        });
+        changed();
+        await gate;
+      });
+      await ready;
+      try {
+        const before = await readCommittedCartProjection(authorized);
+        expect(before!.revision).toBe(1);
+        expect(before!.items).toEqual([{ quantity: 1 }]);
+      } finally {
+        release();
+        await transaction;
+      }
+      const after = await readCommittedCartProjection(authorized);
+      expect(after!.revision).toBe(2);
+      expect(after!.items).toEqual([{ quantity: 2 }]);
     });
     it("does not publish before a real concurrent row lock is released", async () => {
       const { cart, variant } = await fixture();
