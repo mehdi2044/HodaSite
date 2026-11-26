@@ -35,3 +35,15 @@ export function sameCartBadge(a: CartBadgeSnapshot, b: CartBadgeSnapshot) {
     a.totalQuantity === b.totalQuantity
   );
 }
+
+/** A drawer cannot claim the badge revision while rendering different rows. */
+export function loadedCartMatchesBadge(
+  cart: { revision: number; items: { quantity: number }[] } | null,
+  snapshot: CartBadgeSnapshot,
+) {
+  return (
+    (cart?.revision ?? 0) === snapshot.revision &&
+    (cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0) ===
+      snapshot.totalQuantity
+  );
+}

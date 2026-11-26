@@ -10,7 +10,11 @@ read transport with GET /api/cart/badge: a narrowly scoped read-only projection
 delegating to the existing cookie/session-authorized cart reader and snapshot.
 This is the single public read API for this projection, not a second cart system.
 It accepts a validated locale and active market from configuration, never a cart
-ID, customer identity or quantity; uses private/no-store and same-origin resource
+ID, customer identity or quantity. The read projection selects revision and
+item quantities in one PostgreSQL MVCC statement; the existing reader's separate
+relation queries are not used as an atomic badge snapshot. Header checks loaded
+drawer rows against that projection and stays pending on a mismatch. Uses
+private/no-store and same-origin resource
 policy; writes no cookies or database rows. Mutations remain existing Server
 Actions with snapshots issued after native COMMIT. No money, auth strategy,
 schema, isolation, pool or retry policy changes. The initial failed race and

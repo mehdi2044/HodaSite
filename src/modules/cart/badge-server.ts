@@ -3,7 +3,7 @@ import { signValue } from "@/lib/secure-tokens";
 import { currentCustomer } from "@/modules/customers";
 import { CART_BADGE_COOKIE, cartBadgeSchema } from "./badge-contract";
 
-type Projection = {
+export type CartBadgeProjection = {
   id: string;
   tokenHash: string;
   customerId?: string | null;
@@ -13,7 +13,7 @@ type Projection = {
 };
 
 export async function cartBadgeSnapshot(
-  cart: Projection | null,
+  cart: CartBadgeProjection | null,
   marketId: string,
 ) {
   const customer = await currentCustomer();
@@ -47,7 +47,7 @@ export async function cartBadgeSnapshot(
 
 /** Call only AFTER the awaited native transaction has committed. */
 export async function committedCartBadge(
-  cart: Projection | null,
+  cart: CartBadgeProjection | null,
   marketId: string,
 ) {
   const snapshot = await cartBadgeSnapshot(cart, marketId);

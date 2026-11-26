@@ -19,6 +19,7 @@ const getServerSnapshot = () => false;
 
 export function CartDrawer({
   snapshot,
+  loadedRevisionReady,
   locale,
   marketCode,
   items,
@@ -29,6 +30,7 @@ export function CartDrawer({
   quoteUnavailable = false,
 }: {
   snapshot: CartBadgeSnapshot;
+  loadedRevisionReady: boolean;
   locale: string;
   marketCode?: string;
   items: {
@@ -69,11 +71,12 @@ export function CartDrawer({
   useEffect(() => {
     dialog.current?.close();
   }, [pathname]);
-  const { current, drawerReady, scopePending } = useCartBadge(
-    snapshot,
-    locale,
-    marketCode ?? "",
-  );
+  const {
+    current,
+    drawerReady: projectionReady,
+    scopePending,
+  } = useCartBadge(snapshot, locale, marketCode ?? "");
+  const drawerReady = projectionReady && loadedRevisionReady;
   const count = interactive && scopePending ? "…" : current.totalQuantity;
   return (
     <>

@@ -3,7 +3,9 @@ const mocks = vi.hoisted(() => ({
   markets: vi.fn(),
   cart: vi.fn(),
   snapshot: vi.fn(),
+  query: vi.fn(),
 }));
+vi.mock("@/lib/db", () => ({ db: { $queryRaw: mocks.query } }));
 vi.mock("@/modules/settings", () => ({ getMarkets: mocks.markets }));
 vi.mock("@/modules/cart", () => ({ readCart: mocks.cart }));
 vi.mock("@/modules/cart/badge-server", () => ({
@@ -17,6 +19,14 @@ const snapshot = {
   revision: 2,
   totalQuantity: 3,
 };
+const projection = {
+  id: "authorized-cart",
+  tokenHash: "server-hash",
+  customerId: null,
+  marketId: "market-a",
+  revision: 2,
+  items: [{ quantity: 3 }],
+};
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.markets.mockResolvedValue([
@@ -24,7 +34,11 @@ beforeEach(() => {
     { id: "market-b", code: "B", isActive: true, enabledLocales: ["tr", "en"] },
     { id: "inactive", code: "OFF", isActive: false, enabledLocales: ["en"] },
   ]);
-  mocks.cart.mockResolvedValue({ authorizedCart: true });
+  mocks.cart.mockResolvedValue({
+    id: "authorized-cart",
+    tokenHash: "server-hash",
+  });
+  mocks.query.mockResolvedValue([projection]);
   mocks.snapshot.mockResolvedValue(snapshot);
 });
 it("delegates authorization to the existing cart reader, with the requested configured market", async () => {
@@ -32,10 +46,28 @@ it("delegates authorization to the existing cart reader, with the requested conf
     snapshot,
   );
   expect(mocks.cart).toHaveBeenCalledTimes(1);
-  expect(mocks.snapshot).toHaveBeenCalledWith(
-    { authorizedCart: true },
-    "market-b",
-  );
+  expect(mocks.snapshot).toHaveBeenCalledWith(projection, "market-b");
+});
+it("uses one MVCC projection statement instead of quantities from a stale relation read", async () => {
+  mocks.cart.mockResolvedValue({
+    id: "authorized-cart",
+    tokenHash: "server-hash",
+    revision: 0,
+    items: [],
+  });
+  await readScopedCartBadge({ locale: "en", market: "A" });
+  expect(mocks.query).toHaveBeenCalledTimes(1);
+  expect(mocks.query.mock.calls[0].slice(1)).toEqual([
+    "authorized-cart",
+    "server-hash",
+  ]);
+  expect(mocks.snapshot).toHaveBeenCalledWith(projection, "market-a");
+});
+it("an authorized absent or completed cart returns an empty projection without a fabricated revision", async () => {
+  mocks.cart.mockResolvedValue(null);
+  await readScopedCartBadge({ locale: "en", market: "A" });
+  expect(mocks.query).not.toHaveBeenCalled();
+  expect(mocks.snapshot).toHaveBeenCalledWith(null, "market-a");
 });
 it("does not accept identity, token, revision or client quantity as read authority", async () => {
   for (const extra of [

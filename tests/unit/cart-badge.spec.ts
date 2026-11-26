@@ -3,6 +3,7 @@ import {
   acceptCartBadge,
   sameCartBadge,
   cartBadgeSchema,
+  loadedCartMatchesBadge,
   type CartBadgeSnapshot,
 } from "@/modules/cart/badge-contract";
 const snapshot = (
@@ -12,6 +13,27 @@ const snapshot = (
   context = "c".repeat(64),
 ): CartBadgeSnapshot => ({ scope, context, revision, totalQuantity });
 describe("committed badge revision/scope contract", () => {
+  it("keeps mixed or old drawer rows pending even when quantities coincide", () => {
+    expect(
+      loadedCartMatchesBadge(
+        { revision: 1, items: [{ quantity: 3 }] },
+        snapshot(),
+      ),
+    ).toBe(true);
+    expect(
+      loadedCartMatchesBadge(
+        { revision: 1, items: [{ quantity: 3 }] },
+        snapshot(2),
+      ),
+    ).toBe(false);
+    expect(
+      loadedCartMatchesBadge(
+        { revision: 1, items: [{ quantity: 2 }] },
+        snapshot(),
+      ),
+    ).toBe(false);
+    expect(loadedCartMatchesBadge(null, snapshot(0, 0))).toBe(true);
+  });
   it("accepts the newer committed revision immediately", () =>
     expect(acceptCartBadge(snapshot(), snapshot(2, 4), "a".repeat(64))).toEqual(
       snapshot(2, 4),
