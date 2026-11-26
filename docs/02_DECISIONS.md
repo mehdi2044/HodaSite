@@ -1,5 +1,18 @@
 # تصمیم‌های قطعی پروژه (Architecture Decision Records) — v1.2.1
 
+### D74 clarification — owner-authorized local identity display (2026-11-26)
+
+The owner explicitly authorizes the isolated identity-switch correction in the
+current task. The supplied Issue41 reference7204359807 returns404; no content is
+invented for it. See phases/phase-cart-identity-correction.md. An active display
+projection may adopt a new context only from the existing authorized GET, with
+generation/request/route and cookie guards. RSC is drawer data, not authority to
+restore a retired identity. Auth-form invalidations contain no data. A nonsecret
+opaque response cookie signals existing Auth.js completion before RSC; it never
+authorizes a cart. Cookie Store plus a bounded local-cookie observation fallback
+does not retry GET or change auth strategy, permissions, HttpOnly cookies, HMAC,
+session versions, money, schema, pool, timeouts or checkout. D70 remains open.
+
 ### D74 local read-boundary clarification — cross-tab badge (2026-11-26)
 
 The first local candidate's delayed-response trace demonstrates that a read

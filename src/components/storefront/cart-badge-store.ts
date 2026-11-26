@@ -1,59 +1,253 @@
 "use client";
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import {
   CART_BADGE_COOKIE,
   cartBadgeSchema,
-  acceptCartBadge,
-  canApplyCartBadgeRead,
   sameCartBadge,
   type CartBadgeSnapshot,
 } from "@/modules/cart/badge-contract";
+import { CART_IDENTITY_COOKIE } from "@/modules/cart/identity-signal";
+import {
+  actionCartBadgeView,
+  createCartBadgeView,
+  invalidateCartBadgeView,
+  readCartBadgeView,
+  rscCartBadgeView,
+  type CartBadgeView,
+} from "./cart-badge-state";
 
-// Per document only; never shared by SSR requests or persisted quantities.
-const values = new Map<string, CartBadgeSnapshot>();
-const invalidated = new Set<string>();
+// Per document only. Messages and cookies invalidate display; they authorize nothing.
+type Entry = {
+  view: CartBadgeView;
+  request: number;
+  controllers: Set<AbortController>;
+};
+const entries = new Map<string, Entry>();
 const listeners = new Set<() => void>();
+const runtimes = new Map<string, () => Promise<void>>();
+let generation = 0,
+  activeRoute = "",
+  booted = false,
+  identityInFlight = false;
+let hintSeeded = false,
+  lastHint: string | undefined;
 let channel: BroadcastChannel | undefined;
+let stopSignals: (() => void) | undefined,
+  stopHintWatch: (() => void) | undefined;
+let storageSequence = 0;
 const notify = () => listeners.forEach((listener) => listener());
 const subscribeHydration = () => () => {};
 const clientHydrated = () => true;
 const serverHydrated = () => false;
-function cookieScope() {
-  return document.cookie
+const cookie = (name: string) =>
+  document.cookie
     .split("; ")
-    .find((v) => v.startsWith(CART_BADGE_COOKIE + "="))
+    .find((v) => v.startsWith(name + "="))
     ?.split("=")[1];
+const cookieScope = () => cookie(CART_BADGE_COOKIE);
+const identityHint = () => cookie(CART_IDENTITY_COOKIE);
+function setScope(scope: string) {
+  document.cookie = `${CART_BADGE_COOKIE}=${scope}; Path=/; SameSite=Lax${location.protocol === "https:" ? "; Secure" : ""}`;
 }
-function accept(snapshot: CartBadgeSnapshot) {
-  if (invalidated.has(snapshot.context)) return;
-  const previous = values.get(snapshot.context);
-  if (!previous) return;
-  const next = acceptCartBadge(previous, snapshot, cookieScope());
-  if (next !== previous) {
-    values.set(snapshot.context, next);
-    notify();
+function invalidate() {
+  generation++;
+  for (const entry of entries.values()) {
+    entry.controllers.forEach((c) => c.abort());
+    entry.request++;
+    entry.view = invalidateCartBadgeView(entry.view, generation);
   }
+  notify();
 }
-
-/** Called exclusively with a successful, committed Server Action result. */
-export function publishCartBadge(snapshot: CartBadgeSnapshot) {
-  accept(snapshot);
-  // This message carries no count/scope and never changes a badge itself.
-  channel?.postMessage("invalidate");
-  if (!channel) {
+const reconcileActive = () => {
+  void runtimes.get(activeRoute)?.();
+};
+type Signal = "invalidate" | "identity-start" | "identity-settled";
+function broadcast(message: Signal) {
+  if (channel) channel.postMessage(message);
+  else if (typeof BroadcastChannel !== "undefined") {
+    const transport = new BroadcastChannel("hoda-cart-invalidation-v1");
+    transport.postMessage(message);
+    transport.close();
+  } else {
     try {
-      localStorage.setItem("hoda-cart-invalidate", crypto.randomUUID());
+      localStorage.setItem(
+        "hoda-cart-invalidate",
+        `${message}:${Date.now()}:${++storageSequence}`,
+      );
     } catch {
-      /* Optional transport only. */
+      /* An optional invalidation transport, never stored cart data. */
     }
   }
+}
+function changedHint(emit: boolean) {
+  const next = identityHint();
+  if (hintSeeded && next === lastHint) return false;
+  hintSeeded = true;
+  lastHint = next;
+  identityInFlight = false;
+  stopHintWatch?.();
+  invalidate();
+  if (emit) broadcast("identity-settled");
+  reconcileActive();
+  return true;
+}
+function watchLocalHint() {
+  stopHintWatch?.();
+  if ((window as Window & { cookieStore?: EventTarget }).cookieStore) return;
+  // Only while an auth response is in flight, for older browsers. Local cookie
+  // observation only: no network polling, retry or invented cart state.
+  const timer = window.setInterval(() => changedHint(true), 100);
+  const limit = window.setTimeout(() => stopHintWatch?.(), 5000);
+  stopHintWatch = () => {
+    clearInterval(timer);
+    clearTimeout(limit);
+    stopHintWatch = undefined;
+  };
+}
+function beginIdentity(emit: boolean) {
+  if (!hintSeeded) {
+    lastHint = identityHint();
+    hintSeeded = true;
+  }
+  identityInFlight = true;
+  invalidate();
+  watchLocalHint();
+  if (emit) broadcast("identity-start");
+}
+export function beginCartIdentityChange() {
+  beginIdentity(true);
+}
+/** A foreground locale/market navigation hides this document's old drawer. */
+export function invalidateCartDisplayContext() {
+  invalidate();
+}
+export function finishCartIdentityChange() {
+  if (changedHint(true)) return;
+  identityInFlight = false;
+  stopHintWatch?.();
+  broadcast("identity-settled");
+  reconcileActive();
+}
+export function captureCartBadgeMutation() {
+  return { generation, route: activeRoute };
+}
+export function publishCartBadge(
+  snapshot: CartBadgeSnapshot,
+  ticket: ReturnType<typeof captureCartBadgeMutation>,
+) {
+  const entry = entries.get(activeRoute);
+  if (
+    entry &&
+    ticket.route === activeRoute &&
+    ticket.generation === generation
+  ) {
+    const before = entry.view;
+    entry.view = actionCartBadgeView(
+      entry.view,
+      snapshot,
+      ticket.generation,
+      cookieScope(),
+      identityInFlight,
+    );
+    notify();
+    if (
+      entry.view === before &&
+      snapshot.context === before.snapshot.context &&
+      snapshot.scope !== cookieScope()
+    )
+      reconcileActive();
+  } else reconcileActive();
+  broadcast("invalidate");
+}
+
+function installSignals() {
+  if (stopSignals) return;
+  channel =
+    typeof BroadcastChannel === "undefined"
+      ? undefined
+      : new BroadcastChannel("hoda-cart-invalidation-v1");
+  const receive = (message: unknown) => {
+    if (message === "identity-start") beginIdentity(false);
+    else if (message === "identity-settled") {
+      if (!changedHint(false)) {
+        identityInFlight = false;
+        stopHintWatch?.();
+        reconcileActive();
+      }
+    } else if (message === "invalidate") reconcileActive();
+  };
+  if (channel) channel.onmessage = (event) => receive(event.data);
+  const focus = () => {
+    if (!changedHint(false)) reconcileActive();
+  };
+  const visibility = () => {
+    if (document.visibilityState === "visible") focus();
+  };
+  const history = () => {
+    invalidate();
+    focus();
+  };
+  const pageshow = (event: PageTransitionEvent) => {
+    if (event.persisted) history();
+  };
+  const pagehide = () => invalidate();
+  const offline = () => {
+    stopHintWatch?.();
+    invalidate();
+  };
+  const storage = (event: StorageEvent) => {
+    if (event.key === "hoda-cart-invalidate")
+      receive(event.newValue?.split(":")[0]);
+  };
+  const cookieStore = (window as Window & { cookieStore?: EventTarget })
+    .cookieStore;
+  const cookiesChanged = (event: Event) => {
+    const names = event as Event & {
+      changed?: { name: string }[];
+      deleted?: { name: string }[];
+    };
+    const changed = [...(names.changed ?? []), ...(names.deleted ?? [])];
+    if (changed.some((c) => c.name === CART_IDENTITY_COOKIE)) {
+      changedHint(true);
+      return;
+    }
+    // Scope cookies are shared by different display markets. They fence action
+    // and read responses, but must not start cross-market cookie/GET ping-pong.
+  };
+  window.addEventListener("focus", focus);
+  document.addEventListener("visibilitychange", visibility);
+  window.addEventListener("popstate", history);
+  window.addEventListener("pageshow", pageshow);
+  window.addEventListener("pagehide", pagehide);
+  window.addEventListener("offline", offline);
+  window.addEventListener("online", focus);
+  window.addEventListener("storage", storage);
+  cookieStore?.addEventListener("change", cookiesChanged);
+  stopSignals = () => {
+    window.removeEventListener("focus", focus);
+    document.removeEventListener("visibilitychange", visibility);
+    window.removeEventListener("popstate", history);
+    window.removeEventListener("pageshow", pageshow);
+    window.removeEventListener("pagehide", pagehide);
+    window.removeEventListener("offline", offline);
+    window.removeEventListener("online", focus);
+    window.removeEventListener("storage", storage);
+    cookieStore?.removeEventListener("change", cookiesChanged);
+    channel?.close();
+    channel = undefined;
+    stopHintWatch?.();
+    stopSignals = undefined;
+  };
 }
 
 export function useCartBadge(
   base: CartBadgeSnapshot,
   locale: string,
   marketCode: string,
+  renderedIdentityHint?: string,
 ) {
+  const route = `${locale}/${marketCode}`;
+  const initial = useMemo(() => createCartBadgeView(base, 0), [base]);
   const hydrated = useSyncExternalStore(
     subscribeHydration,
     clientHydrated,
@@ -65,98 +259,123 @@ export function useCartBadge(
       listeners.delete(listener);
     };
   }, []);
-  const get = useCallback(() => values.get(base.context) ?? base, [base]);
-  const server = useCallback(() => base, [base]);
-  const current = useSyncExternalStore(subscribe, get, server);
+  const get = useCallback(
+    () => entries.get(route)?.view ?? initial,
+    [route, initial],
+  );
+  const server = useCallback(() => initial, [initial]);
+  const view = useSyncExternalStore(subscribe, get, server);
   useEffect(() => {
-    if (!values.has(base.context)) {
-      values.set(base.context, base);
-      // A fresh, authorized document establishes its display scope. No token
-      // or quantity is written, and server authorization never reads this cookie.
-      document.cookie = `${CART_BADGE_COOKIE}=${base.scope}; Path=/; SameSite=Lax`;
-      notify();
-    } else accept(base); // A stale RSC patch cannot roll back an action result.
-  }, [base]);
-  useEffect(() => {
+    const first = !booted;
+    booted = true;
+    if (!hintSeeded) {
+      hintSeeded = true;
+      lastHint = identityHint();
+    }
+    if (activeRoute && activeRoute !== route) invalidate();
+    activeRoute = route;
+    const entry = entries.get(route) ?? {
+      view: createCartBadgeView(
+        base,
+        generation,
+        !first || identityInFlight || renderedIdentityHint !== lastHint,
+      ),
+      request: 0,
+      controllers: new Set<AbortController>(),
+    };
+    entries.set(route, entry);
+    if (first && !entry.view.pending) setScope(base.scope);
     let disposed = false;
-    let request = 0;
     const reconcile = async () => {
-      const started = ++request;
-      const scopeAtStart = cookieScope();
-      // Notify React about an external cookie scope change without a fake count.
-      const existing = values.get(base.context);
-      if (existing) values.set(base.context, { ...existing });
-      const valueAtStart = values.get(base.context);
-      notify();
+      if (disposed || activeRoute !== route) return;
+      if (identityHint() !== lastHint) {
+        changedHint(false);
+        return;
+      }
+      const ticket = {
+        generation,
+        request: ++entry.request,
+        route,
+        identityHint: lastHint,
+        cookieScope: cookieScope(),
+        starting: entry.view.snapshot,
+      };
+      const controller = new AbortController();
+      entry.controllers.add(controller);
       try {
+        if (!navigator.onLine) throw new Error("OFFLINE");
         const query = new URLSearchParams({ locale, market: marketCode });
         const response = await fetch(`/api/cart/badge?${query}`, {
           credentials: "same-origin",
           cache: "no-store",
+          signal: controller.signal,
         });
-        if (!response.ok) return;
-        const snapshot = cartBadgeSchema.parse(await response.json());
-        if (disposed || started !== request) return;
-        if (snapshot.context !== base.context) {
-          // Auth/market changed in another tab: a new document clears the old
-          // session projection instead of comparing unrelated revision counters.
-          invalidated.add(base.context);
-          const old = values.get(base.context);
-          if (old) values.set(base.context, { ...old });
-          notify();
-          window.location.reload();
-          return;
-        }
-        if (scopeAtStart !== cookieScope()) return;
-        // Preserve identity transitions, but accept a newer same-scope commit
-        // even when an earlier action changed the store while this read waited.
-        if (
-          !canApplyCartBadgeRead(
-            valueAtStart,
-            values.get(base.context),
-            snapshot,
-          )
-        )
-          return;
-        if (snapshot.scope !== scopeAtStart)
-          document.cookie = `${CART_BADGE_COOKIE}=${snapshot.scope}; Path=/; SameSite=Lax`;
-        accept(snapshot);
+        if (!response.ok) throw new Error("UNAVAILABLE");
+        const incoming = cartBadgeSchema.parse(await response.json());
+        if (disposed) return;
+        const result = readCartBadgeView(entry.view, incoming, ticket, {
+          generation,
+          request: entry.request,
+          route: activeRoute,
+          identityHint: identityHint(),
+          cookieScope: cookieScope(),
+          identityInFlight,
+        });
+        entry.view = result.view;
+        if (result.accepted) setScope(incoming.scope);
+        notify();
       } catch {
-        // Keep the last confirmed value. No optimistic count or synthetic retry.
+        if (
+          !disposed &&
+          ticket.generation === generation &&
+          ticket.request === entry.request &&
+          activeRoute === route
+        ) {
+          entry.view = invalidateCartBadgeView(entry.view, generation);
+          notify();
+        }
+      } finally {
+        entry.controllers.delete(controller);
       }
     };
-    const focus = () => {
-      void reconcile();
-    };
-    channel =
-      typeof BroadcastChannel === "undefined"
-        ? undefined
-        : new BroadcastChannel("hoda-cart-invalidation-v1");
-    const activeChannel = channel;
-    if (activeChannel)
-      activeChannel.onmessage = (event) => {
-        if (event.data === "invalidate") void reconcile();
-      };
-    window.addEventListener("focus", focus);
-    const storage = (event: StorageEvent) => {
-      if (event.key === "hoda-cart-invalidate") void reconcile();
-    };
-    window.addEventListener("storage", storage);
+    runtimes.set(route, reconcile);
+    installSignals();
+    if (!changedHint(false) && entry.view.pending) void reconcile();
+    notify();
     return () => {
       disposed = true;
-      window.removeEventListener("focus", focus);
-      window.removeEventListener("storage", storage);
-      activeChannel?.close();
-      if (channel === activeChannel) channel = undefined;
+      entry.controllers.forEach((c) => c.abort());
+      runtimes.delete(route);
+      if (!runtimes.size) stopSignals?.();
     };
-  }, [base.context, locale, marketCode]);
+    // Only a route changes the runtime. RSC props are fenced separately below.
+  }, [route]);
+  useEffect(() => {
+    const entry = entries.get(route);
+    if (!entry || renderedIdentityHint !== lastHint) return;
+    if (
+      base.context !== entry.view.snapshot.context &&
+      !entry.view.retiredContexts.includes(base.context)
+    ) {
+      entry.view = invalidateCartBadgeView(entry.view, generation);
+      notify();
+      reconcileActive();
+    } else {
+      const next = rscCartBadgeView(entry.view, base, cookieScope());
+      if (next !== entry.view) {
+        entry.view = next;
+        notify();
+      }
+    }
+  }, [base, route, renderedIdentityHint]);
   const scopePending =
     hydrated &&
-    (invalidated.has(base.context) ||
-      Boolean(cookieScope() && cookieScope() !== current.scope));
+    (view.pending ||
+      identityInFlight ||
+      (!entries.has(route) && renderedIdentityHint !== identityHint()));
   return {
-    current,
+    current: view.snapshot,
     scopePending,
-    drawerReady: !scopePending && sameCartBadge(current, base),
+    drawerReady: !scopePending && sameCartBadge(view.snapshot, base),
   };
 }

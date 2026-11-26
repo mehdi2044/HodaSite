@@ -19,6 +19,7 @@ const getServerSnapshot = () => false;
 
 export function CartDrawer({
   snapshot,
+  renderedIdentityHint,
   loadedRevisionReady,
   locale,
   marketCode,
@@ -30,6 +31,7 @@ export function CartDrawer({
   quoteUnavailable = false,
 }: {
   snapshot: CartBadgeSnapshot;
+  renderedIdentityHint?: string;
   loadedRevisionReady: boolean;
   locale: string;
   marketCode?: string;
@@ -75,9 +77,9 @@ export function CartDrawer({
     current,
     drawerReady: projectionReady,
     scopePending,
-  } = useCartBadge(snapshot, locale, marketCode ?? "");
+  } = useCartBadge(snapshot, locale, marketCode ?? "", renderedIdentityHint);
   const drawerReady = projectionReady && loadedRevisionReady;
-  const count = interactive && scopePending ? "…" : current.totalQuantity;
+  const count = !interactive || scopePending ? "…" : current.totalQuantity;
   return (
     <>
       <button
@@ -86,6 +88,7 @@ export function CartDrawer({
         className="moda-tool storefront-cart-toggle"
         // A document navigation can paint the trigger before React can open it.
         disabled={!interactive}
+        aria-busy={!interactive || scopePending}
         data-cart-revision={current.revision}
         data-cart-scope={current.scope}
         aria-label={`${t("cart")} (${count})`}
@@ -101,6 +104,7 @@ export function CartDrawer({
         ref={dialog}
         className="moda-cart-drawer"
         aria-label={t("cart")}
+        aria-busy={!drawerReady}
         onClose={() => trigger.current?.focus()}
         onClick={(event) => {
           if (event.target === dialog.current) dialog.current?.close();

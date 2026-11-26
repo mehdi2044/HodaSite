@@ -30,6 +30,7 @@ import { CommerceError } from "@/modules/orders";
 import { couponCodesInputSchema } from "@/modules/promotions/coupon-contracts";
 
 import type { CartBadgeSnapshot } from "@/modules/cart/badge-contract";
+import { signalCartIdentityResponse } from "@/modules/cart/identity-server";
 
 type Result = {
   cartSnapshot?: CartBadgeSnapshot;
@@ -147,18 +148,22 @@ export async function requestOtpAction(locale: string, form: FormData) {
 export async function verifyOtpAction(locale: string, form: FormData) {
   const result = await safe(async () => {
     const l = localeSchema.parse(locale);
-    await customerSignIn("customer-otp", {
-      challengeId: form.get("challengeId"),
-      ...(form.has("token")
-        ? { token: z.string().min(1).max(100).parse(form.get("token")) }
-        : {
-            code: z
-              .string()
-              .regex(/^\d{6}$/)
-              .parse(form.get("code")),
-          }),
-      redirect: false,
-    });
+    try {
+      await customerSignIn("customer-otp", {
+        challengeId: form.get("challengeId"),
+        ...(form.has("token")
+          ? { token: z.string().min(1).max(100).parse(form.get("token")) }
+          : {
+              code: z
+                .string()
+                .regex(/^\d{6}$/)
+                .parse(form.get("code")),
+            }),
+        redirect: false,
+      });
+    } finally {
+      await signalCartIdentityResponse();
+    }
     const next = String(form.get("next") ?? "");
     return {
       url: customerReturnPath(
@@ -178,7 +183,11 @@ export async function logoutCustomerAction(locale: string) {
   for (const c of jar.getAll())
     if (c.name === CART_COOKIE || c.name.startsWith("hoda.order."))
       jar.delete(c.name);
-  await customerSignOut({ redirectTo: `/${localeSchema.parse(locale)}` });
+  try {
+    await customerSignOut({ redirectTo: `/${localeSchema.parse(locale)}` });
+  } finally {
+    await signalCartIdentityResponse();
+  }
 }
 export async function uploadReceiptAction(
   locale: string,

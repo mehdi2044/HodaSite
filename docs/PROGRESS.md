@@ -1,3 +1,17 @@
+## Local identity display correction — 2026-11-26
+
+Owner-authorized isolated task; no delivery authorization. The fresh baseline
+reproduced the held-render failure at the original5000ms deadline before source
+changes. The display projection now accepts an authorized new context independently
+of RSC, fences pending reads/actions with generation and request tickets, and
+withholds drawer rows until identity/scope/revision match. Auth forms broadcast
+invalidation only; a noncredential response cookie supplies an early signal even
+while the auth action's render is pending. Auth.js, HttpOnly sessions, HMAC and
+server ownership checks remain authoritative. No financial/schema/design change.
+Exact final-SHA checks and traces are reported separately in Issue41; this entry
+does not claim their success. Historical financial and cleanup failures remain
+documented; no independent review, CI, D70 or release acceptance is implied.
+
 ## Newer read during an older action — 2026-11-26
 
 Candidate1982fe10 passed9597 Vitest and28 badge browser tests. A stricter native

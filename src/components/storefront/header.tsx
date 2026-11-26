@@ -25,6 +25,8 @@ import { getTranslations } from "next-intl/server";
 import { HeaderFrame } from "./header-frame";
 import { HeaderSearch } from "./header-search";
 import { MegaNavigation } from "./mega-navigation";
+import { cookies } from "next/headers";
+import { CART_IDENTITY_COOKIE } from "@/modules/cart/identity-signal";
 
 export async function Header({
   locale,
@@ -46,6 +48,9 @@ export async function Header({
   floatingNavigationEnabled?: boolean;
 }) {
   const safe = locale as "fa" | "tr" | "en";
+  const renderedIdentityHint = (await cookies()).get(
+    CART_IDENTITY_COOKIE,
+  )?.value;
   const [logo, desktopMenu, mobileMenu, t, departments, cart] =
     await Promise.all([
       logoMediaId
@@ -214,6 +219,7 @@ export async function Header({
               <StorefrontIcon name="account" />
             </a>
             <CartDrawer
+              renderedIdentityHint={renderedIdentityHint}
               snapshot={badgeSnapshot}
               loadedRevisionReady={loadedCartMatchesBadge(cart, badgeSnapshot)}
               locale={locale}

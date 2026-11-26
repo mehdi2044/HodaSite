@@ -1,5 +1,5 @@
 "use client";
-import { publishCartBadge } from "./cart-badge-store";
+import { captureCartBadgeMutation, publishCartBadge } from "./cart-badge-store";
 import Link from "next/link";
 import { seoPath } from "@/lib/seo-urls";
 import { storefrontLoginPath, storefrontPath } from "@/lib/storefront-path";
@@ -792,12 +792,13 @@ export function InstantFitting({
                 onClick={() =>
                   start(async () => {
                     if (!view) return;
+                    const ticket = captureCartBadgeMutation();
                     const r = await buyInstant(locale, {
                       modelId,
                       variantIds: ids,
                       fingerprint: view.fingerprint,
                     });
-                    if (r.ok) publishCartBadge(r.value.cartSnapshot);
+                    if (r.ok) publishCartBadge(r.value.cartSnapshot, ticket);
                     r.ok ? setMessage(t("added")) : error(r.error);
                   })
                 }

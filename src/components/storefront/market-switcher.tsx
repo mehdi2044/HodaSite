@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { parseSeoPath, seoPath, switchedMarketPath } from "@/lib/seo-urls";
 import { isMarketContextPath } from "@/lib/storefront-path";
+import { invalidateCartDisplayContext } from "./cart-badge-store";
 
 const YEAR = 60 * 60 * 24 * 365;
 
@@ -49,6 +50,7 @@ export function MarketSwitcher({
     const url = new URL(window.location.href);
     const market = markets.find((m) => m.code === code && m.isActive);
     if (!market) return;
+    invalidateCartDisplayContext();
     const route = parseSeoPath(url.pathname);
     const editorial = /^\/(fa|tr|en)\/(looks|magazine)(?:\/|$)/.exec(
       route?.target ?? url.pathname,

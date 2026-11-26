@@ -4,6 +4,7 @@ import { parseSeoPath, seoPath } from "@/lib/seo-urls";
 import { isMarketContextPath, marketCodePattern } from "@/lib/storefront-path";
 import { customerReturnPath } from "@/lib/customer-return-path";
 import { usePathname, useSearchParams } from "next/navigation";
+import { invalidateCartDisplayContext } from "./cart-badge-store";
 
 const LABELS: Record<string, string> = {
   fa: "فارسی",
@@ -163,6 +164,16 @@ export function LocaleSwitcher({
         <a
           key={locale}
           href={href(locale)}
+          onClick={(event) => {
+            if (
+              locale !== current &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey &&
+              !event.altKey
+            )
+              invalidateCartDisplayContext();
+          }}
           aria-current={locale === current ? "true" : undefined}
           aria-label={LABELS[locale] ?? locale}
           className={

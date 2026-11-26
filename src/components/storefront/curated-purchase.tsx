@@ -36,7 +36,7 @@ const subscribeToHydration = () => () => {};
 const getClientSnapshot = () => true;
 const getServerSnapshot = () => false;
 
-import { publishCartBadge } from "./cart-badge-store";
+import { captureCartBadgeMutation, publishCartBadge } from "./cart-badge-store";
 import type { CartBadgeSnapshot } from "@/modules/cart/badge-contract";
 
 type PurchaseAction = (
@@ -111,9 +111,10 @@ export function CuratedPurchase({
     }
     start(async () => {
       try {
+        const ticket = captureCartBadgeMutation();
         const result = await action(ids);
         if (result.ok && result.cartSnapshot)
-          publishCartBadge(result.cartSnapshot);
+          publishCartBadge(result.cartSnapshot, ticket);
         setFeedback({
           error: !result.ok,
           message: result.ok ? t("added") : result.message,
