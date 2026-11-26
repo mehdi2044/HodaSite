@@ -359,6 +359,32 @@ test("authorized new identity renders while an actual stale document is held", a
   let navigation: Promise<unknown> | undefined;
   try {
     const { actor } = await start(context, page);
+    // CDP may discard a completed resource body while its frame is navigating.
+    // Capture the real authorized bytes before delivery, never substitute a count.
+    await context.route("**/api/cart/badge?*", async (route) => {
+      try {
+        const response = await route.fetch(),
+          body = await response.body();
+        if (route.request().frame().page() === page && response.ok()) {
+          const value = cartBadgeSchema.parse(JSON.parse(body.toString()));
+          observation.events.push({
+            event: "get.authorized-native-route",
+            page: "tab-1",
+            at: Date.now(),
+            quantity: value.totalQuantity,
+            status: response.status(),
+          });
+        }
+        await route.fulfill({ response, body });
+      } catch (error) {
+        if (!route.request().failure()) throw error;
+        observation.events.push({
+          event: "get.explicitly-aborted-ticket",
+          page: route.request().frame().page() === page ? "tab-1" : "tab-2",
+          at: Date.now(),
+        });
+      }
+    });
     await page.locator(".storefront-cart-toggle").click();
     await expect(
       page.locator(".moda-cart-drawer .moda-drawer-item"),
@@ -395,7 +421,7 @@ test("authorized new identity renders while an actual stale document is held", a
     expect(
       observation.events.some(
         (e) =>
-          e.event === "get.authorized-body" &&
+          e.event === "get.authorized-native-route" &&
           e.quantity === 0 &&
           e.page === "tab-1",
       ),
@@ -411,6 +437,7 @@ test("authorized new identity renders while an actual stale document is held", a
     release();
     await navigation;
     await page.unrouteAll({ behavior: "wait" });
+    await context.unrouteAll({ behavior: "wait" });
     await observation.finish();
   }
 });
