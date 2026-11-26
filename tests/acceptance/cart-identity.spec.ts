@@ -728,6 +728,77 @@ test("market and locale navigation keep authorized contexts separate", async ({
   }
 });
 
+test("an authorized SSR document keeps drawer rows unavailable before hydration", async ({
+  context,
+  page,
+  browser,
+}) => {
+  await start(context, page);
+  const plain = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    await plain.addCookies(await context.cookies());
+    const document = await plain.newPage();
+    await document.goto(base + "/en/m/CA");
+    await expect(document.locator(".storefront-cart-toggle")).toBeDisabled();
+    await expect(badge(document)).toHaveText("…");
+    await expect(
+      document.locator(".moda-cart-drawer .moda-drawer-item"),
+    ).toHaveCount(0);
+    await expect(document.locator(".moda-cart-drawer")).toHaveAttribute(
+      "aria-busy",
+      "true",
+    );
+  } finally {
+    await plain.close();
+  }
+});
+
+test("server-observed session revocation never projects the former owner's cart", async ({
+  context,
+  page,
+}, info) => {
+  const observation = await observe(context, info);
+  try {
+    const { a } = await start(context, page);
+    await page.goto(base + "/en/cart?market=CA");
+    const owned = await db.cart.findFirstOrThrow({
+      where: { customerId: a.id },
+    });
+    await db.customer.update({
+      where: { id: a.id },
+      data: { sessionVersion: { increment: 1 } },
+    });
+    const form = page.locator("main .shop-cart-controls").first();
+    await form.locator('input[name="quantity"]').fill("2");
+    observation.mark("revoked-session.action.submit");
+    await form.getByRole("button").click();
+    await expect(badge(page)).toHaveText("2", { timeout: 5000 });
+    const authorized = await currentQuantity(context);
+    expect(authorized.totalQuantity).toBe(2);
+    const previous = await db.cart.findUniqueOrThrow({
+      where: { id: owned.id },
+      include: { items: true },
+    });
+    expect(previous.items.reduce((sum, item) => sum + item.quantity, 0)).toBe(
+      3,
+    );
+    await page.locator(".storefront-cart-toggle").click();
+    await expect(
+      page.locator(".moda-cart-drawer .moda-drawer-item"),
+    ).toHaveCount(1);
+    expect(
+      observation.events.some(
+        (e) =>
+          e.event === "get.authorized-body" &&
+          e.page === "tab-1" &&
+          e.quantity === 2,
+      ),
+    ).toBe(true);
+  } finally {
+    await observation.finish();
+  }
+});
+
 test("baseline fixture replay accepts the new authorized context without reload", async ({
   context,
   page,

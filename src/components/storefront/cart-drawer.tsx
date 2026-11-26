@@ -78,7 +78,7 @@ export function CartDrawer({
     drawerReady: projectionReady,
     scopePending,
   } = useCartBadge(snapshot, locale, marketCode ?? "", renderedIdentityHint);
-  const drawerReady = projectionReady && loadedRevisionReady;
+  const drawerReady = interactive && projectionReady && loadedRevisionReady;
   const count = !interactive || scopePending ? "…" : current.totalQuantity;
   return (
     <>
