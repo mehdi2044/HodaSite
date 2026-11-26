@@ -4,6 +4,7 @@ import {
   CART_BADGE_COOKIE,
   cartBadgeSchema,
   acceptCartBadge,
+  canApplyCartBadgeRead,
   sameCartBadge,
   type CartBadgeSnapshot,
 } from "@/modules/cart/badge-contract";
@@ -107,9 +108,16 @@ export function useCartBadge(
           return;
         }
         if (scopeAtStart !== cookieScope()) return;
-        // A read may establish a new display scope (expired cart, market/session
-        // transition). Never let an in-flight read overwrite a later mutation.
-        if (values.get(base.context) !== valueAtStart) return;
+        // Preserve identity transitions, but accept a newer same-scope commit
+        // even when an earlier action changed the store while this read waited.
+        if (
+          !canApplyCartBadgeRead(
+            valueAtStart,
+            values.get(base.context),
+            snapshot,
+          )
+        )
+          return;
         if (snapshot.scope !== scopeAtStart)
           document.cookie = `${CART_BADGE_COOKIE}=${snapshot.scope}; Path=/; SameSite=Lax`;
         accept(snapshot);

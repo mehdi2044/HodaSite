@@ -10,6 +10,19 @@ export const cartBadgeSchema = z.object({
 });
 export type CartBadgeSnapshot = z.infer<typeof cartBadgeSchema>;
 
+/** A changed object reference cannot make a newer same-scope read stale. */
+export function canApplyCartBadgeRead(
+  starting: CartBadgeSnapshot | undefined,
+  current: CartBadgeSnapshot | undefined,
+  incoming: CartBadgeSnapshot,
+) {
+  if (!current || current.context !== incoming.context) return false;
+  return (
+    current === starting ||
+    (current.scope === incoming.scope && incoming.revision > current.revision)
+  );
+}
+
 /** Revisions are ordered ONLY within a server-issued scope. */
 export function acceptCartBadge(
   current: CartBadgeSnapshot,

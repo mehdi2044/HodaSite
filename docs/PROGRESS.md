@@ -1,3 +1,17 @@
+## Newer read during an older action — 2026-11-26
+
+Candidate1982fe10 passed9597 Vitest and28 badge browser tests. A stricter native
+interleaving held the real recovery Cart RSC: an authorized GET returned
+revision3/quantity5, then the earlier action displayed revision2/quantity4.
+Despite that read being the latest request in the same scope, the badge stayed4
+for the unchanged5000ms deadline. Releasing recovery RSC concealed the defect.
+The store's object-reference guard discarded every read after a mutation.
+It now permits a strictly newer revision in the same context/scope, retaining
+the request ticket, cookie identity, old-revision and identity-transition guards.
+Eight unit cases and a real PostgreSQL-backed browser interleaving retain the
+initial failure and verify the new count while recovery RSC remains held.
+No retry, timeout, financial, schema, media, design or cache policy is changed.
+
 ## Post-commit cookie fixture contract — 2026-11-26
 
 The isolated five-connection cart reader fixture rejected all cookie writes.

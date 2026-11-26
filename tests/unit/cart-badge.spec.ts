@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   acceptCartBadge,
+  canApplyCartBadgeRead,
   sameCartBadge,
   cartBadgeSchema,
   loadedCartMatchesBadge,
@@ -12,6 +13,56 @@ const snapshot = (
   scope = "a".repeat(64),
   context = "c".repeat(64),
 ): CartBadgeSnapshot => ({ scope, context, revision, totalQuantity });
+describe("authorized read versus committed action ordering", () => {
+  it("applies a newer same-scope read after an earlier action changed the store", () => {
+    const starting = snapshot(1, 3),
+      current = snapshot(2, 4),
+      read = snapshot(3, 5);
+    expect(canApplyCartBadgeRead(starting, current, read)).toBe(true);
+    expect(acceptCartBadge(current, read, current.scope)).toEqual(read);
+  });
+  it("rejects an older read after a newer action", () =>
+    expect(
+      canApplyCartBadgeRead(snapshot(1), snapshot(4, 6), snapshot(3, 5)),
+    ).toBe(false));
+  it("rejects an equal revision with a conflicting count after a mutation", () =>
+    expect(
+      canApplyCartBadgeRead(snapshot(1), snapshot(2, 4), snapshot(2, 9)),
+    ).toBe(false));
+  it("does not compare a concurrent read across cart scopes", () =>
+    expect(
+      canApplyCartBadgeRead(
+        snapshot(1),
+        snapshot(2),
+        snapshot(9, 5, "b".repeat(64)),
+      ),
+    ).toBe(false));
+  it("rejects a read from a changed session or market context", () =>
+    expect(
+      canApplyCartBadgeRead(
+        snapshot(1),
+        snapshot(2),
+        snapshot(3, 5, "a".repeat(64), "d".repeat(64)),
+      ),
+    ).toBe(false));
+  it("allows an unchanged starting value to reconcile an expired cart identity", () => {
+    const current = snapshot(2, 4),
+      empty = snapshot(0, 0, "b".repeat(64));
+    expect(canApplyCartBadgeRead(current, current, empty)).toBe(true);
+    expect(acceptCartBadge(current, empty, empty.scope)).toEqual(empty);
+  });
+  it("still applies the revision guard when an unchanged read is older", () => {
+    const current = snapshot(4, 6),
+      read = snapshot(3, 5);
+    expect(canApplyCartBadgeRead(current, current, read)).toBe(true);
+    expect(acceptCartBadge(current, read, current.scope)).toBe(current);
+  });
+  it("does not initialize a missing authorized store from a background read", () =>
+    expect(canApplyCartBadgeRead(undefined, undefined, snapshot())).toBe(
+      false,
+    ));
+});
+
 describe("committed badge revision/scope contract", () => {
   it("keeps mixed or old drawer rows pending even when quantities coincide", () => {
     expect(

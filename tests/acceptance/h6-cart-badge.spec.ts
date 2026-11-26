@@ -1,5 +1,9 @@
 import { test, expect, type Page } from "@playwright/test";
 import { armBadgeDeadline } from "../helpers/badge-deadline";
+import {
+  cartBadgeSchema,
+  type CartBadgeSnapshot,
+} from "../../src/modules/cart/badge-contract";
 
 // SQL relation order is not an identity contract: an updated row can move after
 // a reload, and two tabs can receive different orders of the same cart lines.
@@ -263,6 +267,162 @@ test("two tabs: a delayed old action and RSC cannot overwrite a newer commit", a
     body: "Native old action response held after completion; later real commit became visible in both tabs before old action/RSC release. Refresh verified quantity3 +1 +1.",
     contentType: "text/plain",
   });
+});
+
+test("newer committed read updates badge while recovery RSC remains held", async ({
+  page,
+  context,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { buy } = await prepare(page, "en", "CA", 0);
+  await buy.click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  await page.goto("/en/cart?market=CA");
+  const variantId = await page
+    .locator('main .shop-cart-controls input[name="variantId"]')
+    .first()
+    .inputValue();
+  const other = await context.newPage();
+  await other.setViewportSize({ width: 390, height: 844 });
+  await other.goto("/en/cart?market=CA");
+  await expect(other.locator(".storefront-cart-toggle")).toBeEnabled();
+  await expect(other.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  await cartVariantForm(page, variantId)
+    .locator('input[name="quantity"]')
+    .fill("2");
+  await cartVariantForm(other, variantId)
+    .locator('input[name="quantity"]')
+    .fill("3");
+
+  let releaseAction!: () => void,
+    releaseRead!: () => void,
+    releaseRsc!: () => void;
+  const actionGate = new Promise<void>((resolve) => {
+    releaseAction = resolve;
+  });
+  const readGate = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
+  const rscGate = new Promise<void>((resolve) => {
+    releaseRsc = resolve;
+  });
+  let interceptAction = true,
+    actionHeld = false,
+    readDelivered = false;
+  let readsStarted = 0,
+    heldReadSequence = 0,
+    rscHeld = 0;
+  let nativeRead: CartBadgeSnapshot | undefined;
+  const events: {
+    event: string;
+    at: number;
+    revision?: number;
+    quantity?: number;
+  }[] = [];
+  const mark = (
+    event: string,
+    data: { revision?: number; quantity?: number } = {},
+  ) => events.push({ event, at: Date.now(), ...data });
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    if (
+      interceptAction &&
+      request.method() === "POST" &&
+      request.headers()["next-action"] &&
+      request.headers()["content-type"]?.includes("multipart/form-data")
+    ) {
+      interceptAction = false;
+      const response = await route.fetch();
+      await response.body();
+      expect(response.status()).toBe(200);
+      actionHeld = true;
+      mark("older-native-action-complete");
+      await actionGate;
+      await route.fulfill({ response });
+    } else if (
+      request.method() === "GET" &&
+      request.url().includes("/api/cart/badge?")
+    ) {
+      const sequence = ++readsStarted;
+      const response = await route.fetch();
+      expect(response.status()).toBe(200);
+      const value = cartBadgeSchema.parse(await response.json());
+      if (value.totalQuantity === 5 && !nativeRead) {
+        nativeRead = value;
+        heldReadSequence = sequence;
+        mark("newer-authorized-read-complete", {
+          revision: value.revision,
+          quantity: value.totalQuantity,
+        });
+        await readGate;
+        await route.fulfill({ response });
+        readDelivered = true;
+        mark("newer-read-delivered");
+      } else if (value.totalQuantity === 5) {
+        await route.fulfill({ response });
+      } else {
+        // Controlled earlier-read abort, never a fabricated response/count.
+        await route.abort();
+      }
+    } else if (request.method() === "GET" && request.headers().rsc === "1") {
+      rscHeld++;
+      mark("recovery-flight-held");
+      const response = await route.fetch();
+      await rscGate;
+      await route.fulfill({ response });
+    } else await route.continue();
+  });
+  try {
+    await cartVariantForm(page, variantId).getByRole("button").click();
+    await expect.poll(() => actionHeld).toBe(true);
+    await cartVariantForm(other, variantId).getByRole("button").click();
+    await expect(other.locator(".storefront-cart-toggle bdi")).toHaveText("5");
+    await expect.poll(() => Boolean(nativeRead)).toBe(true);
+    await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+    releaseAction();
+    await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
+    expect(nativeRead!.scope).toBe(
+      await page
+        .locator(".storefront-cart-toggle")
+        .getAttribute("data-cart-scope"),
+    );
+    const revision = await page
+      .locator(".storefront-cart-toggle")
+      .getAttribute("data-cart-revision");
+    expect(revision).toMatch(/^\d+$/);
+    expect(nativeRead!.revision).toBeGreaterThan(Number(revision));
+    expect(readsStarted).toBe(heldReadSequence);
+    mark("older-snapshot-visible", { revision: Number(revision), quantity: 4 });
+    releaseRead();
+    await expect.poll(() => readDelivered).toBe(true);
+    await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("5", {
+      timeout: 5000,
+    });
+    expect(readsStarted).toBe(heldReadSequence);
+    await expect.poll(() => rscHeld).toBeGreaterThan(0);
+    mark("newer-read-visible-before-recovery", { quantity: 5 });
+  } finally {
+    releaseAction();
+    releaseRead();
+    releaseRsc();
+    await page.unrouteAll({ behavior: "wait" });
+    await info.attach("native-read-action-rsc-order", {
+      body: JSON.stringify({
+        deadlineMs: 5000,
+        retries: 0,
+        readsStarted,
+        heldReadSequence,
+        rscHeld,
+        events,
+      }),
+      contentType: "application/json",
+    });
+  }
+  await page.reload();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("5");
+  await expect(
+    cartVariantForm(page, variantId).locator('input[name="quantity"]'),
+  ).toHaveValue("3");
 });
 
 test("market navigation replaces display context without losing the real cart", async ({
