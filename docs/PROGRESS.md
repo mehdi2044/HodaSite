@@ -11,6 +11,12 @@ server ownership checks remain authoritative. No financial/schema/design change.
 Exact final-SHA checks and traces are reported separately in Issue41; this entry
 does not claim their success. Historical financial and cleanup failures remain
 documented; no independent review, CI, D70 or release acceptance is implied.
+The first candidate browser run retained8 passes and2 failures: a fixture used
+en/IR although that approved market enables only fa; the strict native BFCache
+assertion did not observe persisted=true. Chromium reported no-store and no-store
+with JS-network-request exclusions, also with its documented feature flag. Keep
+that native assertion intact, separately label simulated lifecycle coverage, and
+do not relax cache headers or claim native BFCache acceptance from synthetic events.
 
 ## Newer read during an older action — 2026-11-26
 

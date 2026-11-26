@@ -21,6 +21,7 @@ const badge = (page: Page) => page.locator(".storefront-cart-toggle bdi");
 test.afterAll(() => db.$disconnect());
 
 type IdentityEvent = {
+  page?: string;
   event: string;
   at: number;
   text?: string | null;
@@ -36,9 +37,19 @@ async function observe(context: BrowserContext, info: TestInfo) {
   const events: IdentityEvent[] = [],
     work = new Set<Promise<void>>();
   const mark = (event: string) => events.push({ event, at: Date.now() });
-  await context.exposeBinding("__cartIdentityQA", (_, event: IdentityEvent) => {
-    events.push(event);
-  });
+  const ids = new WeakMap<Page, string>();
+  let sequence = 0;
+  const id = (page: Page) => {
+    if (!ids.has(page)) ids.set(page, `tab-${++sequence}`);
+    return ids.get(page)!;
+  };
+  context.pages().forEach(id);
+  await context.exposeBinding(
+    "__cartIdentityQA",
+    (source, event: IdentityEvent) => {
+      events.push({ ...event, page: id(source.page) });
+    },
+  );
   await context.addInitScript(() => {
     const send = (event: Record<string, unknown>) => {
       void (
@@ -109,13 +120,17 @@ async function observe(context: BrowserContext, info: TestInfo) {
         events.push({
           event: "get.headers",
           at: Date.now(),
+          page: id(page),
           status: response.status(),
         });
         if (response.ok()) {
           const value = cartBadgeSchema.parse(await response.json());
           events.push({
             event: "get.authorized-body",
-            at: Date.now(),
+            at:
+              response.request().timing().startTime +
+              response.request().timing().responseEnd,
+            page: id(page),
             quantity: value.totalQuantity,
           });
         }
@@ -220,7 +235,7 @@ async function start(context: BrowserContext, page: Page) {
 async function signout(actor: Page) {
   await actor.getByRole("button", { name: "Sign out", exact: true }).click();
 }
-async function signin(actor: Page, customer: Customer) {
+async function signin(actor: Page, customer: Customer, beforeClick = () => {}) {
   // A real Auth.js verification against a valid isolated OTP challenge; no mail sent.
   const magic = randomBytes(32).toString("hex"),
     code = "427513";
@@ -240,6 +255,7 @@ async function signin(actor: Page, customer: Customer) {
       new URLSearchParams({ challenge: challenge.id, token: magic }),
   );
   await expect(actor.locator('input[name="token"]')).toHaveValue(magic);
+  beforeClick();
   await actor
     .getByRole("button", { name: "Customer sign in", exact: true })
     .click();
@@ -306,7 +322,7 @@ for (const fallback of [false, true])
         ),
       ).toBeUndefined();
       observation.mark("signin.B.submit-next");
-      await signin(actor, b);
+      await signin(actor, b, () => observation.mark("signin.submit"));
       await expect(badge(page)).toHaveText("1", { timeout: 5000 });
       expect(
         (await context.cookies()).find(
@@ -365,15 +381,23 @@ test("authorized new identity renders while an actual stale document is held", a
     // old document directly through its existing MutationObserver binding.
     await expect
       .poll(
-        () => observation.events.filter((e) => e.event === "dom").at(-1)?.text,
+        () =>
+          observation.events
+            .filter((e) => e.event === "dom" && e.page === "tab-1")
+            .at(-1)?.text,
         { timeout: 5000 },
       )
       .toBe("0");
-    const last = observation.events.filter((e) => e.event === "dom").at(-1)!;
+    const last = observation.events
+      .filter((e) => e.event === "dom" && e.page === "tab-1")
+      .at(-1)!;
     expect(last.rows).toBe(0);
     expect(
       observation.events.some(
-        (e) => e.event === "get.authorized-body" && e.quantity === 0,
+        (e) =>
+          e.event === "get.authorized-body" &&
+          e.quantity === 0 &&
+          e.page === "tab-1",
       ),
     ).toBe(true);
     observation.mark("new-identity.DOM-before-stale-document-release");
@@ -575,6 +599,22 @@ test("real history and BFCache restoration revalidate the identity before showin
     await signout(actor);
     await page.goBack();
     await expect(badge(page)).toHaveText("0");
+    await info.attach("native-BFCache-policy", {
+      body: JSON.stringify(
+        await page.evaluate(() => {
+          const navigation = performance.getEntriesByType(
+            "navigation",
+          )[0] as PerformanceNavigationTiming & {
+            notRestoredReasons?: { toJSON: () => unknown };
+          };
+          return {
+            type: navigation.type,
+            notRestoredReasons: navigation.notRestoredReasons?.toJSON() ?? null,
+          };
+        }),
+      ),
+      contentType: "application/json",
+    });
     await expect(
       page.locator(".moda-cart-drawer .moda-drawer-item"),
     ).toHaveCount(0);
@@ -588,6 +628,56 @@ test("real history and BFCache restoration revalidate the identity before showin
     await page.reload();
     await expect(badge(page)).toHaveText("0");
   } finally {
+    await observation.finish();
+  }
+});
+
+test("simulated BFCache lifecycle boundary stays pending until a new authorized GET", async ({
+  context,
+  page,
+}, info) => {
+  // Handler coverage only. The strict native BFCache test above remains intact
+  // and reports browser ineligibility instead of claiming a synthetic restore.
+  const observation = await observe(context, info);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  try {
+    const { actor } = await start(context, page);
+    await page.locator(".storefront-cart-toggle").click();
+    await expect(
+      page.locator(".moda-cart-drawer .moda-drawer-item"),
+    ).toHaveCount(3);
+    await page.route("**/api/cart/badge?*", async (route) => {
+      await gate;
+      try {
+        const response = await route.fetch();
+        await route.fulfill({ response });
+      } catch {
+        /* pagehide/pageshow explicitly abort obsolete tickets. */
+      }
+    });
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      ),
+    );
+    await signout(actor);
+    await page.evaluate(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      ),
+    );
+    await expect(badge(page)).toHaveText("…");
+    await expect(
+      page.locator(".moda-cart-drawer .moda-drawer-item"),
+    ).toHaveCount(0);
+    release();
+    await expect(badge(page)).toHaveText("0", { timeout: 5000 });
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: "wait" });
     await observation.finish();
   }
 });
@@ -609,10 +699,22 @@ test("market and locale navigation keep authorized contexts separate", async ({
     const fa = await currentQuantity(context, "fa", "IR");
     expect(fa.context).not.toBe(tr.context);
     await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-    await page.goto(base + "/en/m/IR");
+    // IR explicitly supports fa only. Do not mutate approved market settings
+    // merely to make a cross-language fixture valid.
+    const unsupported = await context.request.get(
+      base + "/api/cart/badge?locale=en&market=IR",
+    );
+    expect(unsupported.status()).toBe(400);
+    await page.goto(base + "/fa/m/CA");
     await expect(badge(page)).toHaveText("3");
-    expect((await currentQuantity(context, "en", "IR")).context).toBe(
-      fa.context,
+    expect((await currentQuantity(context, "fa", "CA")).context).toBe(
+      initial.context,
+    );
+    await page.locator('.storefront-languages a[aria-label="English"]').click();
+    await expect(badge(page)).toHaveText("3");
+    await expect(page).toHaveURL(/\/en\/m\/CA$/);
+    expect((await currentQuantity(context, "en", "CA")).context).toBe(
+      initial.context,
     );
     const other = await context.newPage();
     await other.goto(base + "/tr/m/TR");

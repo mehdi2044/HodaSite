@@ -142,6 +142,14 @@ export function publishCartBadge(
     ticket.generation === generation
   ) {
     const before = entry.view;
+    if (snapshot.context !== before.snapshot.context) {
+      // A server-observed revocation can precede the hint. Actions may invalidate
+      // display, but only a fresh authorized GET may select the next identity.
+      invalidate();
+      reconcileActive();
+      broadcast("invalidate");
+      return;
+    }
     entry.view = actionCartBadgeView(
       entry.view,
       snapshot,
@@ -154,8 +162,11 @@ export function publishCartBadge(
       entry.view === before &&
       snapshot.context === before.snapshot.context &&
       snapshot.scope !== cookieScope()
-    )
+    ) {
+      entry.view = invalidateCartBadgeView(entry.view, generation);
+      notify();
       reconcileActive();
+    }
   } else reconcileActive();
   broadcast("invalidate");
 }
