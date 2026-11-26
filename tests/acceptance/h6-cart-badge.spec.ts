@@ -146,13 +146,31 @@ test("real update, removal, failed mutation, refresh and idempotent re-add", asy
   await first.locator('input[name="quantity"]').fill("2");
   await first.getByRole("button").click();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
-  // Real server failure: an unavailable variant in a deliberately invalid form.
+  // Start the negative case after the successful update's RSC has settled.
+  await page.reload();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
+  // Real server failure: send an unavailable variant, not a controlled-input edit.
   const invalid = page.locator("main .shop-cart-controls").first();
   await expect(invalid.locator('input[name="quantity"]')).toHaveValue("2");
-  await invalid.locator('input[name="variantId"]').evaluate((el) => {
-    (el as HTMLInputElement).value = "unavailable-negative-fixture";
+  await invalid.evaluate((form) => {
+    form.addEventListener(
+      "formdata",
+      (event) => {
+        (event as FormDataEvent).formData.set(
+          "variantId",
+          "unavailable-negative-fixture",
+        );
+      },
+      { once: true },
+    );
   });
+  const invalidRequest = page.waitForRequest(
+    (request) =>
+      request.method() === "POST" &&
+      Boolean(request.postData()?.includes("unavailable-negative-fixture")),
+  );
   await invalid.getByRole("button").click();
+  await invalidRequest;
   await expect(invalid.getByRole("alert")).toBeVisible();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
   await page.reload();
@@ -237,7 +255,7 @@ test("market navigation replaces display context without losing the real cart", 
     .locator(".storefront-cart-toggle")
     .getAttribute("data-cart-scope");
   const select = page
-    .locator("header select")
+    .getByRole("combobox")
     .filter({ has: page.locator('option[value="TR"]') })
     .first();
   await select.selectOption("TR");

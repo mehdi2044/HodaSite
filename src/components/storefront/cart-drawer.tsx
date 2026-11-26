@@ -69,7 +69,11 @@ export function CartDrawer({
   useEffect(() => {
     dialog.current?.close();
   }, [pathname]);
-  const { current, drawerReady, scopePending } = useCartBadge(snapshot, locale);
+  const { current, drawerReady, scopePending } = useCartBadge(
+    snapshot,
+    locale,
+    marketCode ?? "",
+  );
   const count = interactive && scopePending ? "…" : current.totalQuantity;
   return (
     <>

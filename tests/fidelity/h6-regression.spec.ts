@@ -1,14 +1,18 @@
 import { test, expect } from "@playwright/test";
 import { measureH6, PHOTO_ORDER } from "./h6-contract";
 const app = process.env.MODA4_APP_URL;
-for (const locale of ["fa", "tr", "en"])
+for (const [locale, market] of [
+  ["fa", "IR"],
+  ["tr", "TR"],
+  ["en", "CA"],
+])
   for (const width of [390, 1440]) {
     test(`H6 Curated positive and real DOM negatives ${locale} ${width}`, async ({
       page,
     }) => {
       test.skip(!app, "Explicit isolated preview required");
       await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-      await page.goto(`${app}/${locale}/m/IR`);
+      await page.goto(`${app}/${locale}/m/${market}`);
       await expect(page.locator(".moda-live-homepage")).toHaveAttribute(
         "data-home-fidelity-profile",
         "H6-CURATED-1",

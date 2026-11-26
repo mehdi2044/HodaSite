@@ -1,3 +1,21 @@
+## PR90 local read-queue correction — 2026-11-26
+
+The first0a1de70 candidate passed all24 primary badge cases at the unchanged
+5000ms deadline, but its intentionally held old-action test exposed a read
+Server Action waiting behind Next's action queue. This follow-up replaces only
+the read transport with a private/no-store authorized GET projection, retaining
+existing post-commit mutation snapshots and revision guards. Session invalidation
+hides old drawer/count data while the new document loads. D74 records this
+boundary before implementation. No transaction/quote/money/schema/CSS change.
+
+Initial failures remain in the final Issue41 evidence: three browser cases
+(including incorrect market selector and a negative fixture whose controlled
+input did not reach the server), H6 tests with invalid locale/market combinations,
+and separately labelled Fidelity runner input/encoding errors. No assertion or
+deadline is weakened; corrected fixtures prove the actual invalid request.
+The initial full Vitest run continues on its untouched worktree/SHA. Final
+candidate results and all remaining failures are reported separately. D70 open.
+
 ## PR90 H6 / Cart Badge — isolated local implementation, 2026-11-26
 
 Owner authorization7187256149 permits a local candidate based on fc420b29.

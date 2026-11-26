@@ -1,5 +1,21 @@
 # تصمیم‌های قطعی پروژه (Architecture Decision Records) — v1.2.1
 
+### D74 local read-boundary clarification — cross-tab badge (2026-11-26)
+
+The first local candidate's delayed-response trace demonstrates that a read
+Server Action waits behind an unresolved mutation in Next's client action queue.
+It cannot reconcile a newer commit from another tab while that response is held.
+Within the existing owner-authorized badge/session/race scope, replace only this
+read transport with GET /api/cart/badge: a narrowly scoped read-only projection
+delegating to the existing cookie/session-authorized cart reader and snapshot.
+This is the single public read API for this projection, not a second cart system.
+It accepts a validated locale and active market from configuration, never a cart
+ID, customer identity or quantity; uses private/no-store and same-origin resource
+policy; writes no cookies or database rows. Mutations remain existing Server
+Actions with snapshots issued after native COMMIT. No money, auth strategy,
+schema, isolation, pool or retry policy changes. The initial failed race and
+all earlier evidence remain. D70 and all local-only restrictions remain active.
+
 ### D74 / D81 local amendment — H6-CURATED-1 and committed badge (2026-11-26)
 
 Owner approval: https://github.com/mehdi2044/HodaSite/issues/41#issuecomment-7187256149

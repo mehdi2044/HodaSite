@@ -15,7 +15,10 @@ and visible geometry, and exercise invalid profiles and DOM regressions.
 Return a server-derived scope, revision and totalQuantity only after the cart
 transaction commits. A per-document client projection accepts authenticated
 action results, rejects stale revisions and scopes, and reconciles tab/focus
-invalidations through a read-only server action. A readable opaque scope cookie
+invalidations through the read-only public projection GET /api/cart/badge. The
+initial read Server Action was blocked by the same client action queue under a
+real delayed-response test; its failed trace remains. See D74 clarification.
+A readable opaque scope cookie
 is display metadata only (no cart token, quantity or authorization). It pairs
 with the existing HttpOnly cart cookie to disambiguate competing first carts.
 Never trust broadcast quantities. Hide stale drawer contents until RSC reaches
