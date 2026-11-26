@@ -13,6 +13,9 @@ const values = new Map<string, CartBadgeSnapshot>();
 const listeners = new Set<() => void>();
 let channel: BroadcastChannel | undefined;
 const notify = () => listeners.forEach((listener) => listener());
+const subscribeHydration = () => () => {};
+const clientHydrated = () => true;
+const serverHydrated = () => false;
 function cookieScope() {
   return document.cookie
     .split("; ")
@@ -44,6 +47,11 @@ export function publishCartBadge(snapshot: CartBadgeSnapshot) {
 }
 
 export function useCartBadge(base: CartBadgeSnapshot, locale: string) {
+  const hydrated = useSyncExternalStore(
+    subscribeHydration,
+    clientHydrated,
+    serverHydrated,
+  );
   const subscribe = useCallback((listener: () => void) => {
     listeners.add(listener);
     return () => {
@@ -116,8 +124,7 @@ export function useCartBadge(base: CartBadgeSnapshot, locale: string) {
     };
   }, [base.context, locale]);
   const scopePending =
-    typeof document !== "undefined" &&
-    Boolean(cookieScope() && cookieScope() !== current.scope);
+    hydrated && Boolean(cookieScope() && cookieScope() !== current.scope);
   return {
     current,
     scopePending,

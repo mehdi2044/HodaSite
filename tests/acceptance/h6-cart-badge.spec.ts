@@ -120,3 +120,136 @@ for (const profile of ["independent", "shared"])
           expect(failures).toEqual([]);
         });
       }
+
+test("stale readable display cookie hydrates without React mismatch", async ({
+  page,
+  context,
+}) => {
+  const origin = process.env.H6_BADGE_APP_URL!;
+  await context.addCookies([
+    { name: "hoda.cart.badge", value: "a".repeat(64), url: origin },
+  ]);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/fa/m/IR");
+  await expect(page.locator(".storefront-cart-toggle")).toBeEnabled();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("0");
+  expect(errors).toEqual([]);
+});
+
+test("real update, removal, failed mutation, refresh and idempotent re-add", async ({
+  page,
+}) => {
+  const { buy } = await prepare(page, "en", "CA", 0);
+  await buy.click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  await page.goto("/en/cart?market=CA");
+  const first = page.locator("main .shop-cart-controls").first();
+  await first.locator('input[name="quantity"]').fill("2");
+  await first.getByRole("button").click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
+  // Real server failure: an unavailable variant in a deliberately invalid form.
+  const invalid = page.locator("main .shop-cart-controls").first();
+  await expect(invalid.locator('input[name="quantity"]')).toHaveValue("2");
+  await invalid.locator('input[name="variantId"]').evaluate((el) => {
+    (el as HTMLInputElement).value = "unavailable-negative-fixture";
+  });
+  await invalid.getByRole("button").click();
+  await expect(invalid.getByRole("alert")).toBeVisible();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
+  await page.reload();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
+  await page.locator("main .shop-remove").first().click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("2");
+  const again = await prepare(page, "en", "CA", 0);
+  await again.buy.click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  await expect(again.buy).toBeEnabled();
+  await again.buy.click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+});
+
+test("two tabs: a delayed old action and RSC cannot overwrite a newer commit", async ({
+  page,
+  context,
+}, info) => {
+  const { buy } = await prepare(page, "en", "CA", 0);
+  await buy.click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  await page.goto("/en/cart?market=CA");
+  const other = await context.newPage();
+  await other.goto("/en/cart?market=CA");
+  await expect(other.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  let release!: () => void, received!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const responseReceived = new Promise<void>((resolve) => {
+    received = resolve;
+  });
+  let intercept = true;
+  await page.route("**/*", async (route) => {
+    if (
+      intercept &&
+      route.request().method() === "POST" &&
+      route.request().headers()["next-action"] &&
+      route.request().headers()["content-type"]?.includes("multipart/form-data")
+    ) {
+      intercept = false;
+      const response = await route.fetch();
+      received();
+      await held;
+      await route.fulfill({ response });
+    } else await route.continue();
+  });
+  const oldForm = page.locator("main .shop-cart-controls").first();
+  const newForm = other.locator("main .shop-cart-controls").first();
+  await oldForm.locator('input[name="quantity"]').fill("2");
+  await newForm.locator('input[name="quantity"]').fill("3");
+  try {
+    await oldForm.getByRole("button").click();
+    await responseReceived; // Actual server response proves the earlier transaction ended.
+    await newForm.getByRole("button").click();
+    await expect(other.locator(".storefront-cart-toggle bdi")).toHaveText("5");
+    // Broadcast invalidation causes an authorized read in the waiting tab.
+    await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("5");
+  } finally {
+    release();
+  }
+  await expect(oldForm.locator("fieldset")).toBeEnabled();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("5");
+  await page.reload();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("5");
+  await expect(
+    page.locator('main input[name="quantity"][type="number"]').first(),
+  ).toHaveValue("3");
+  await info.attach("out-of-order-proof", {
+    body: "Native old action response held after completion; later real commit became visible in both tabs before old action/RSC release. Refresh verified quantity3 +1 +1.",
+    contentType: "text/plain",
+  });
+});
+
+test("market navigation replaces display context without losing the real cart", async ({
+  page,
+}) => {
+  const { buy } = await prepare(page, "fa", "IR", 0);
+  await buy.click();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  const scope = await page
+    .locator(".storefront-cart-toggle")
+    .getAttribute("data-cart-scope");
+  const select = page
+    .locator("header select")
+    .filter({ has: page.locator('option[value="TR"]') })
+    .first();
+  await select.selectOption("TR");
+  await expect(page).toHaveURL(/\/m\/TR/);
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+  expect(
+    await page
+      .locator(".storefront-cart-toggle")
+      .getAttribute("data-cart-scope"),
+  ).not.toBe(scope);
+  await page.reload();
+  await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
+});
