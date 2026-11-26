@@ -4,7 +4,10 @@ import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { useTranslations } from "next-intl";
+import { publishCartBadge } from "./cart-badge-store";
+import type { CartBadgeSnapshot } from "@/modules/cart/badge-contract";
 export type CommerceResult = {
+  cartSnapshot?: CartBadgeSnapshot;
   error?: string;
   url?: string;
   ok?: boolean;
@@ -25,7 +28,10 @@ export function CommerceForm({
       async (_: CommerceResult, form: FormData) => {
         if (!navigator.onLine) return { error: "OFFLINE" };
         try {
-          return await action(form);
+          const result = await action(form);
+          if (result.ok && result.cartSnapshot)
+            publishCartBadge(result.cartSnapshot);
+          return result;
         } catch (error) {
           if (isRedirectError(error)) throw error;
           return { error: "REQUEST_FAILED" };

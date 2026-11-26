@@ -22,9 +22,11 @@ const rows = () =>
         pass: true,
         detail: "independent Stage Gate fixture",
         contractVersion:
-          id === "G3" || (page === "home" && ["H1", "H11"].includes(id))
-            ? "moda4-owner-20261125-v2"
-            : undefined,
+          id === "H6"
+            ? "H6-CURATED-1"
+            : id === "G3" || (page === "home" && ["H1", "H11"].includes(id))
+              ? "moda4-owner-20261125-v2"
+              : undefined,
       })),
     ),
   );

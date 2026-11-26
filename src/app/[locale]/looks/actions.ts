@@ -18,7 +18,7 @@ export async function addCuratedLookAction(
 ) {
   try {
     if (!locales.includes(locale)) throw new ZodError([]);
-    await addCuratedLook(
+    const cartSnapshot = await addCuratedLook(
       locale,
       editorialId.parse(id),
       editorialId.parse(revisionId),
@@ -26,7 +26,7 @@ export async function addCuratedLookAction(
     );
     revalidatePath(`/${locale}/cart`);
     revalidatePath(`/${locale}/checkout`);
-    return { ok: true as const };
+    return { ok: true as const, cartSnapshot };
   } catch {
     // The existing cart quote can reject a live stock or pricing change.
     const t = await getTranslations("editorial");

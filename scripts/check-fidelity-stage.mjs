@@ -47,6 +47,12 @@ for (const r of rows) {
   if (!/^G[1-8]$/.test(r.id) && !suffix.test(r.id))
     throw Error(`Unknown measurement ${key}`);
   if (
+    r.page === "home" &&
+    r.id === "H6" &&
+    !["H6-CURATED-1", "H6-PHOTO-1"].includes(r.contractVersion)
+  )
+    throw Error(`Missing/stale H6 contract version ${key}`);
+  if (
     (r.id === "G3" || (r.page === "home" && ["H1", "H11"].includes(r.id))) &&
     r.contractVersion !== "moda4-owner-20261125-v2"
   )

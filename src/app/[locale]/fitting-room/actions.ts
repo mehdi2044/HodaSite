@@ -109,8 +109,8 @@ export async function addFittingItems(locale: string, ids: string[]) {
     const l = z.enum(["fa", "tr", "en"]).parse(locale);
     await customer();
     const values = z.array(z.string().min(1)).min(1).max(4).parse(ids);
-    await addCartItems(l, values);
+    const cartSnapshot = await addCartItems(l, values);
     revalidatePath(`/${l}/cart`);
-    return {};
+    return { cartSnapshot };
   });
 }

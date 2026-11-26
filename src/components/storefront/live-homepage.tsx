@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 export function LiveHomepage({
   children,
   preview,
+  fidelityProfile,
 }: {
   children: ReactNode;
   preview: boolean;
+  fidelityProfile: string;
 }) {
   const root = useRef<HTMLDivElement>(null),
     router = useRouter(),
@@ -38,7 +40,11 @@ export function LiveHomepage({
     };
   }, [preview, router]);
   return (
-    <div ref={root} className="moda-live-homepage">
+    <div
+      ref={root}
+      className="moda-live-homepage"
+      data-home-fidelity-profile={fidelityProfile}
+    >
       {children}
     </div>
   );

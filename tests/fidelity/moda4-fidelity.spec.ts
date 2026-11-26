@@ -23,6 +23,7 @@ import {
   measureHero,
   measureShop,
 } from "./contracts-v2";
+import { measureH6 } from "./h6-contract";
 import { captureFullStorefront } from "../helpers/full-storefront-capture";
 
 const TARGET =
@@ -127,6 +128,15 @@ async function rule(
       H11: ["semantic PHOTO full-bleed / curated contained Shop", measureShop],
     };
     const versioned = TARGET === "app" ? versionedRules[id] : undefined;
+    if (TARGET === "app" && id === "H6") {
+      results.push({
+        ...ctx,
+        id,
+        rule: "versioned CMS-profile section order",
+        ...(await measureH6(page)),
+      });
+      return;
+    }
     if (versioned) {
       const [description, measure] = versioned;
       let verdict;

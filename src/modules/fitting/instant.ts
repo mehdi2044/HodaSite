@@ -295,7 +295,7 @@ export async function addInstantItems(locale: Locale, raw: unknown) {
     .extend({ fingerprint: instantSnapshotSchema.shape.fingerprint })
     .strict()
     .parse(raw);
-  await addSceneCartItems(locale, input.variantIds, async (tx, marketId) => {
+  return addSceneCartItems(locale, input.variantIds, async (tx, marketId) => {
     await lockSelection(tx, input);
     const resolved = await resolveInstantSelection(
       marketId,

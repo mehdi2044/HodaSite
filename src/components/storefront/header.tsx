@@ -8,6 +8,7 @@ import { StorefrontNavigation } from "./storefront-navigation";
 import { StorefrontIcon } from "./storefront-icon";
 import Link from "next/link";
 import { Suspense } from "react";
+import { cartBadgeSnapshot } from "@/modules/cart/badge-server";
 import { readCart } from "@/modules/cart";
 import { quoteSavedCart } from "@/modules/fees";
 import { currentCustomer } from "@/modules/customers";
@@ -106,6 +107,7 @@ export async function Header({
         : missing),
     ];
   };
+  const badgeSnapshot = await cartBadgeSnapshot(cart, market.id);
   const images = await variantImages(
     cart?.items.slice(0, 5).map((item) => item.variant) ?? [],
   );
@@ -207,6 +209,7 @@ export async function Header({
               <StorefrontIcon name="account" />
             </a>
             <CartDrawer
+              snapshot={badgeSnapshot}
               locale={locale}
               marketCode={market.code}
               currency={quote?.currency ?? cart?.currency ?? market.currency}

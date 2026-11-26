@@ -116,7 +116,7 @@ export async function addCuratedLook(
   raw: unknown,
 ) {
   const ids = selectedVariants.parse(raw);
-  await addSceneCartItems(locale, ids, async (tx, marketId) => {
+  return addSceneCartItems(locale, ids, async (tx, marketId) => {
     await tx.$queryRaw`SELECT id FROM "EditorialEntry" WHERE id = ${id} FOR SHARE`;
     const look = await publishedEntry("LOOK", { id }, marketId, tx);
     if (look?.body.kind !== "LOOK" || look.revision.id !== revisionId)

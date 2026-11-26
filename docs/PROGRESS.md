@@ -1,3 +1,20 @@
+## PR90 H6 / Cart Badge — isolated local implementation, 2026-11-26
+
+Owner authorization7187256149 permits a local candidate based on fc420b29.
+H6-CURATED-1 preserves the ten-block order; PHOTO and G3/H1/H11 remain.
+Cart mutations return an actual post-commit projection to Header with per-scope
+revision guards. Cross-tab messages invalidate through an authorized server
+read. Stale drawer content waits for the matching RSC revision. No pricing,
+checkout, media, geometry, schema or CSS redesign is introduced.
+
+Initial focused verification:87 unit contract checks and30 PostgreSQL Cart /
+Checkout checks passed, including row lock, concurrent adds and rollback.
+These dirty-tree checks are not final SHA-matched acceptance. The final Issue41
+report records candidate results, retained failures, timelines and preview.
+D70, independent review, current-head CI and real-store acceptance remain open;
+historical React418/Connection closed/P2024 are not declared fixed by this work.
+No push, PR, merge, main change or release is authorized. Stop after reporting.
+
 ## PR90 Fidelity v2 — isolated, owner-authorized, 2026-11-25
 
 Issue41 approval7169164440 permits local refinement after Vee's design report.

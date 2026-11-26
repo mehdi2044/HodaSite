@@ -1,5 +1,20 @@
 # تصمیم‌های قطعی پروژه (Architecture Decision Records) — v1.2.1
 
+### D74 / D81 local amendment — H6-CURATED-1 and committed badge (2026-11-26)
+
+Owner approval: https://github.com/mehdi2044/HodaSite/issues/41#issuecomment-7187256149
+
+Preserve the current ten-block Curated order through a versioned H6 contract;
+retain historical PHOTO and G3/H1/H11. Return scope/context, revision and actual
+quantity after native cart COMMIT. Display snapshots do not grant authority.
+Revision ordering applies within scope only. A nonsecret opaque display-scope
+cookie disambiguates first-cart response races; the existing cart token remains
+HttpOnly. Cross-tab messages invalidate only and require an authorized server
+read. Stale drawer data remains pending until its matching revision arrives.
+No schema, auth strategy, transaction isolation, money or inventory rule change.
+Independent local worktree/database/media only; no push, PR, main or release.
+D70 and historical failures remain open. See phases/phase-pr90-h6-cart-badge.md.
+
 ### D81 amendment — local versioned fidelity contracts (2026-11-25)
 
 Owner approval in Issue41 comment7169164440 follows Vee's design assessment

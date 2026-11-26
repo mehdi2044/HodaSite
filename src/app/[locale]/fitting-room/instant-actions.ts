@@ -88,9 +88,9 @@ export async function changeInstant(locale: string, input: unknown) {
 export async function buyInstant(locale: string, input: unknown) {
   return safe(async () => {
     const l = localeSchema.parse(locale);
-    await addInstantItems(l, input);
+    const cartSnapshot = await addInstantItems(l, input);
     revalidatePath(`/${l}/cart`);
-    return {};
+    return { cartSnapshot };
   });
 }
 export async function loadInstantWardrobe(locale: string, input: unknown) {

@@ -29,6 +29,8 @@ import { localizedValue, type HomepageBlock } from "@/modules/content/homepage";
 import { homepageProducts } from "@/modules/content/homepage-products";
 import { ProductCard } from "./product-card";
 
+import { homeFidelityProfile } from "@/modules/content/home-fidelity-profile";
+
 type Locale = "fa" | "tr" | "en";
 
 export async function HomepageBlocks({
@@ -149,7 +151,10 @@ export async function HomepageBlocks({
     getVariantDisplayPrices(listingProducts, market),
   ]);
   return (
-    <LiveHomepage preview={preview}>
+    <LiveHomepage
+      preview={preview}
+      fidelityProfile={homeFidelityProfile(blocks)}
+    >
       <HomepageLayout
         locale={locale}
         leadingHero={blocks[0]?.type === "HeroSlider"}

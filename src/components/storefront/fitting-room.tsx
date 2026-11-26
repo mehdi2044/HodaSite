@@ -1,4 +1,6 @@
 "use client";
+import { publishCartBadge } from "./cart-badge-store";
+import type { CartBadgeSnapshot } from "@/modules/cart/badge-contract";
 import { useState, useEffect, useRef } from "react";
 import { requestSchema } from "@/modules/fitting/contracts";
 import { ResponsiveImage } from "./responsive-image";
@@ -56,6 +58,7 @@ type Session = {
   savedName?: string | null;
 };
 type Result = {
+  cartSnapshot?: CartBadgeSnapshot;
   ok: boolean;
   error?: string;
   session?: Session;
@@ -717,6 +720,8 @@ export function FittingRoom({
                     const r = await addToBag(
                       selected.filter((p) => !p.owned).map((p) => p.variantId),
                     );
+                    if (r.ok && r.cartSnapshot)
+                      publishCartBadge(r.cartSnapshot);
                     r.ok ? setMessage(labels.added) : setError(labels.error);
                   } catch {
                     setError(labels.error);
