@@ -27,7 +27,6 @@ const listeners = new Set<() => void>();
 const runtimes = new Map<string, () => Promise<void>>();
 let generation = 0,
   activeRoute = "",
-  booted = false,
   identityInFlight = false;
 let hintSeeded = false,
   lastHint: string | undefined;
@@ -258,7 +257,7 @@ export function useCartBadge(
   renderedIdentityHint?: string,
 ) {
   const route = `${locale}/${marketCode}`;
-  const initial = useMemo(() => createCartBadgeView(base, 0), [base]);
+  const initial = useMemo(() => createCartBadgeView(base, 0, true), [base]);
   const hydrated = useSyncExternalStore(
     subscribeHydration,
     clientHydrated,
@@ -277,8 +276,6 @@ export function useCartBadge(
   const server = useCallback(() => initial, [initial]);
   const view = useSyncExternalStore(subscribe, get, server);
   useEffect(() => {
-    const first = !booted;
-    booted = true;
     if (!hintSeeded) {
       hintSeeded = true;
       lastHint = identityHint();
@@ -286,16 +283,13 @@ export function useCartBadge(
     if (activeRoute && activeRoute !== route) invalidate();
     activeRoute = route;
     const entry = entries.get(route) ?? {
-      view: createCartBadgeView(
-        base,
-        generation,
-        !first || identityInFlight || renderedIdentityHint !== lastHint,
-      ),
+      // Even the first RSC/document may predate another tab's cart commit.
+      // Never overwrite its newer scope cookie with an unverified old base.
+      view: createCartBadgeView(base, generation, true),
       request: 0,
       controllers: new Set<AbortController>(),
     };
     entries.set(route, entry);
-    if (first && !entry.view.pending) setScope(base.scope);
     let disposed = false;
     const reconcile = async () => {
       if (disposed || activeRoute !== route) return;

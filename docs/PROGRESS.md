@@ -23,6 +23,13 @@ identity invalidation cookie, verifies its metadata and post-auth ordering, and
 requires one write on both success and rejection. Every original OTP/redirect/
 market/error assertion is retained. This is separate from historical finance
 failures and from native BFCache eligibility.
+An additional native two-tab trace reproduced a late first-document scope race:
+another tab committed quantity3, then the old empty document overwrote its scope
+and displayed0 for the original5000ms deadline. Initial display is now pending
+until a fresh authorized read (or eligible committed action); it never initializes
+the shared scope cookie from delayed RSC. The failed trace is retained and the
+same native scenario is added as a regression, including a no-transient-zero
+assertion. No retry, timeout, schema or financial behavior changes.
 
 ## Newer read during an older action — 2026-11-26
 

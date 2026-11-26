@@ -826,6 +826,57 @@ test("server-observed session revocation never projects the former owner's cart"
   }
 });
 
+test("a delayed first document cannot overwrite a newer committed cart scope or flash zero", async ({
+  context,
+  page,
+}, info) => {
+  const observation = await observe(context, info);
+  let release!: () => void,
+    held = false;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let navigation: Promise<unknown> | undefined;
+  try {
+    await page.route("**/*", async (route) => {
+      if (!held && route.request().isNavigationRequest()) {
+        const response = await route.fetch();
+        await response.body();
+        held = true;
+        observation.mark("old-empty-first-document.held");
+        await gate;
+        await route.fulfill({ response });
+      } else await route.fallback();
+    });
+    navigation = page.goto(base + "/en/m/CA");
+    await expect.poll(() => held).toBe(true);
+    const other = await context.newPage(),
+      studio = await prepare(other);
+    await studio.locator(".editorial-total button").click();
+    await expect(badge(other)).toHaveText("3");
+    expect((await currentQuantity(context)).totalQuantity).toBe(3);
+    observation.mark("other-tab.real-commit.quantity3");
+    release();
+    await navigation;
+    await expect(badge(page)).toHaveText("3", { timeout: 5000 });
+    const committedAt = observation.events.find(
+      (e) => e.event === "other-tab.real-commit.quantity3",
+    )!.at;
+    expect(
+      observation.events
+        .filter(
+          (e) => e.event === "dom" && e.page === "tab-1" && e.at >= committedAt,
+        )
+        .some((e) => e.text === "0"),
+    ).toBe(false);
+  } finally {
+    release();
+    await navigation;
+    await page.unrouteAll({ behavior: "wait" });
+    await observation.finish();
+  }
+});
+
 test("baseline fixture replay accepts the new authorized context without reload", async ({
   context,
   page,
