@@ -1,3 +1,15 @@
+## Post-commit cookie fixture contract — 2026-11-26
+
+The isolated five-connection cart reader fixture rejected all cookie writes.
+With committed badge metadata this produced two deterministic rejected results
+AFTER successful commits. Focused reproduction retained:1 passed /2 failed.
+The fixture still rejects any attempt to create/replace hoda.cart. It now records
+only hoda.cart.badge per actual request scope and asserts all five real snapshots,
+revision1, quantity1, opaque scope and non-HttpOnly display metadata, in addition
+to every original cart and financial fingerprint assertion. Focused result after
+the fixture update:3 passed /0 failed. No production code, timeout, retry, pool,
+transaction, financial assertion or existing-cart creation guard was weakened.
+
 ## PR90 local read-queue correction — 2026-11-26
 
 The first0a1de70 candidate passed all24 primary badge cases at the unchanged

@@ -14,12 +14,22 @@ const state = vi.hoisted(() => ({
   requests: undefined as
     import("node:async_hooks").AsyncLocalStorage<string> | undefined,
   market: {} as { id: string; currency: string },
+  badgeCookies: new Map<string, { scope: string; httpOnly: boolean }>(),
 }));
 vi.mock("next/headers", () => ({
   cookies: async () => ({
     get: () => ({ value: state.requests!.getStore() }),
-    set: () => {
-      throw Error("Fixture cart must already exist");
+    set: (name: string, value: string, options: { httpOnly: boolean }) => {
+      // Keep the original guard against accidentally creating another cart.
+      // Only the new post-commit, non-authorizing projection cookie is valid.
+      if (name !== "hoda.cart.badge")
+        throw Error("Fixture cart must already exist");
+      const token = state.requests!.getStore();
+      if (!token) throw Error("Missing request-scoped fixture token");
+      state.badgeCookies.set(token, {
+        scope: value,
+        httpOnly: options.httpOnly,
+      });
     },
   }),
 }));
@@ -78,7 +88,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
     beforeAll(() => {
       state.requests = new AsyncLocalStorage<string>();
     });
-    beforeEach(() => lifecycle.ready());
+    beforeEach(async () => {
+      await lifecycle.ready();
+      state.badgeCookies.clear();
+    });
     afterEach(() => lifecycle.ready());
     afterAll(async () => {
       await lifecycle.ready();
@@ -101,6 +114,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(results.map((r) => r.status)).toEqual(
           Array(5).fill("fulfilled"),
         );
+        expect(state.badgeCookies.size).toBe(5);
+        for (const [index, result] of results.entries()) {
+          if (result.status !== "fulfilled") throw result.reason;
+          expect(result.value.totalQuantity).toBe(1);
+          expect(result.value.revision).toBe(1);
+          expect(state.badgeCookies.get(carts[index].token)).toEqual({
+            scope: result.value.scope,
+            httpOnly: false,
+          });
+          expect(result.value.scope).toMatch(/^[a-f0-9]{64}$/);
+        }
         for (const { cart } of carts) {
           const current = await db.cart.findUniqueOrThrow({
             where: { id: cart.id },
@@ -136,6 +160,17 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
         expect(results.map((r) => r.status)).toEqual(
           Array(5).fill("fulfilled"),
         );
+        expect(state.badgeCookies.size).toBe(5);
+        for (const [index, result] of results.entries()) {
+          if (result.status !== "fulfilled") throw result.reason;
+          expect(result.value.totalQuantity).toBe(1);
+          expect(result.value.revision).toBe(1);
+          expect(state.badgeCookies.get(carts[index].token)).toEqual({
+            scope: result.value.scope,
+            httpOnly: false,
+          });
+          expect(result.value.scope).toMatch(/^[a-f0-9]{64}$/);
+        }
         for (const { cart } of carts) {
           const current = await db.cart.findUniqueOrThrow({
             where: { id: cart.id },
