@@ -1890,3 +1890,13 @@ Local verification: 9 new whole-word/geometry/touch/focus cases (FA/TR/EN at 360
 ### D70 mobile dock review candidate
 
 The isolated design branch keeps Home, Category, Fitting Room and Cart directly reachable on public mobile screens. More opens Product, sign-in and profile links in the current market. The existing desktop dock and fitting workspace retain their established navigation. Test on a product at 320, 390 and 768 px in Persian, English and Turkish, including touch, keyboard, safe-area clearance and the path to Checkout. Catalogue artwork disclosures still identify demo media. Replace these assets on intended release routes and audit the published content before release.
+## Cart regression fixture identity — 2026-11-26
+
+On60e891cb all24 real badge deadlines passed, but two extra browser regressions
+depended on the first CartItem. Native trace proves the two tabs submitted
+different variant IDs with quantities2 and3; the resulting real total6 was
+correct, while the fixture incorrectly expected5. Reload also moved the edited
+variant away from the first row. The fixtures now bind update, negative write,
+removal and both tabs to one explicit real variant ID. Expected totals2/3/4/5,
+the5000ms deadline, assertions and retries remain unchanged. No application,
+CSS, database or financial behavior is changed. Initial traces are retained.

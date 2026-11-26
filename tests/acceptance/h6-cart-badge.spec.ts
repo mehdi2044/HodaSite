@@ -1,6 +1,15 @@
 import { test, expect, type Page } from "@playwright/test";
 import { armBadgeDeadline } from "../helpers/badge-deadline";
 
+// SQL relation order is not an identity contract: an updated row can move after
+// a reload, and two tabs can receive different orders of the same cart lines.
+function cartVariantForm(page: Page, variantId: string) {
+  expect(variantId).toMatch(/^[A-Za-z0-9_-]+$/);
+  return page.locator("main .shop-cart-controls").filter({
+    has: page.locator(`input[name="variantId"][value="${variantId}"]`),
+  });
+}
+
 async function prepare(
   page: Page,
   locale: string,
@@ -143,6 +152,7 @@ test("real update, removal, failed mutation, refresh and idempotent re-add", asy
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
   await page.goto("/en/cart?market=CA");
   const first = page.locator("main .shop-cart-controls").first();
+  const variantId = await first.locator('input[name="variantId"]').inputValue();
   await first.locator('input[name="quantity"]').fill("2");
   await first.getByRole("button").click();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
@@ -150,7 +160,7 @@ test("real update, removal, failed mutation, refresh and idempotent re-add", asy
   await page.reload();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
   // Real server failure: send an unavailable variant, not a controlled-input edit.
-  const invalid = page.locator("main .shop-cart-controls").first();
+  const invalid = cartVariantForm(page, variantId);
   await expect(invalid.locator('input[name="quantity"]')).toHaveValue("2");
   await invalid.evaluate((form) => {
     form.addEventListener(
@@ -175,7 +185,13 @@ test("real update, removal, failed mutation, refresh and idempotent re-add", asy
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
   await page.reload();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("4");
-  await page.locator("main .shop-remove").first().click();
+  await page
+    .locator("main .shop-cart-item")
+    .filter({
+      has: page.locator(`input[name="variantId"][value="${variantId}"]`),
+    })
+    .locator(".shop-remove")
+    .click();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("2");
   const again = await prepare(page, "en", "CA", 0);
   await again.buy.click();
@@ -193,6 +209,10 @@ test("two tabs: a delayed old action and RSC cannot overwrite a newer commit", a
   await buy.click();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("3");
   await page.goto("/en/cart?market=CA");
+  const variantId = await page
+    .locator('main .shop-cart-controls input[name="variantId"]')
+    .first()
+    .inputValue();
   const other = await context.newPage();
   await other.goto("/en/cart?market=CA");
   await expect(other.locator(".storefront-cart-toggle bdi")).toHaveText("3");
@@ -218,8 +238,8 @@ test("two tabs: a delayed old action and RSC cannot overwrite a newer commit", a
       await route.fulfill({ response });
     } else await route.continue();
   });
-  const oldForm = page.locator("main .shop-cart-controls").first();
-  const newForm = other.locator("main .shop-cart-controls").first();
+  const oldForm = cartVariantForm(page, variantId);
+  const newForm = cartVariantForm(other, variantId);
   await oldForm.locator('input[name="quantity"]').fill("2");
   await newForm.locator('input[name="quantity"]').fill("3");
   try {
@@ -237,7 +257,7 @@ test("two tabs: a delayed old action and RSC cannot overwrite a newer commit", a
   await page.reload();
   await expect(page.locator(".storefront-cart-toggle bdi")).toHaveText("5");
   await expect(
-    page.locator('main input[name="quantity"][type="number"]').first(),
+    cartVariantForm(page, variantId).locator('input[name="quantity"]'),
   ).toHaveValue("3");
   await info.attach("out-of-order-proof", {
     body: "Native old action response held after completion; later real commit became visible in both tabs before old action/RSC release. Refresh verified quantity3 +1 +1.",
