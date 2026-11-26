@@ -20,9 +20,7 @@ async function prepare(
   await expect(studio.locator(".editorial-piece")).toHaveCount(3);
   for (const piece of await studio.locator(".editorial-piece").all()) {
     const select = piece.locator(".home-look-size-select select");
-    const option = select
-      .locator("option:not([disabled])")
-      .filter({ hasNotText: /^$/ });
+    const option = select.locator('option:not([disabled]):not([value=""])');
     const value = await option.first().getAttribute("value");
     if (!value) throw Error("Missing real purchasable variant");
     await select.selectOption(value);

@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { FixtureLifecycle } from "../helpers/fixture-lifecycle";
+const lifecycle = new FixtureLifecycle();
+const it = (name: string, body: () => Promise<void>) =>
+  test(name, lifecycle.track(body));
+import { afterAll, beforeEach, describe, expect, it as test, vi } from "vitest";
 import { PrismaClient } from "@prisma/client";
 const actor = vi.hoisted(() => ({ cookies: new Map<string, string>() }));
 vi.mock("next/headers", () => ({
@@ -20,6 +24,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
   "PostgreSQL committed cart badge",
   () => {
     const observer = new PrismaClient();
+    beforeEach(() => lifecycle.ready());
     const products: string[] = [];
     async function fixture() {
       actor.cookies.clear();
@@ -78,6 +83,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)(
       return { cart, market, variant };
     }
     afterAll(async () => {
+      await lifecycle.ready();
       if (products.length)
         await db.product.updateMany({
           where: { id: { in: products } },
