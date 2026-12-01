@@ -1,3 +1,16 @@
+## Delivered PR90 / isolated CI measurement correction — 2026-12-02
+
+Owner-authorized exact a8e935ac was pushed normally to the existing PR90 branch;
+Draft and base are preserved. Fresh run46771256173 reports fidelity failure after
+the complete146/146 contract passed: six M4-01 cases reset window instead of the
+actual storefront scrollport. An isolated test-only correction resets both; all
+six failed combinations and18 negative/positive hero-layout unit cases pass locally.
+No production layout, assertion, data or no-store change. This different commit
+is local only and requires separate Push authorization. See
+[failure evidence and limits](reviews/PR90_HERO_SCROLL_CI_2026-12-02.md).
+The independent admin navigation correction remains on its own local branch.
+Independent review, open conversations, final CI and owner acceptance remain separate.
+
 ## Local identity display correction — 2026-11-26
 
 Owner-authorized isolated task; no delivery authorization. The fresh baseline

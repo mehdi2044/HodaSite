@@ -56,7 +56,10 @@ async function openHero(
   await page.evaluate(() => document.fonts.ready);
   // Selecting a below-fold carousel control may scroll it into view. Compare
   // the same top-of-page state as the reference, including the real header.
-  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.evaluate(() => {
+    window.scrollTo(0, 0);
+    document.querySelector(".storefront-scroll")?.scrollTo(0, 0);
+  });
   await page
     .locator("[data-moda4=hero-slide] img")
     .evaluateAll(async (images) => {
