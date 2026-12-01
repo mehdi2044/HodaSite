@@ -1,5 +1,12 @@
-import { beforeEach, expect, it, vi } from "vitest";
-const customer = vi.hoisted(() => ({ signIn: vi.fn(), headers: vi.fn() }));
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { CART_IDENTITY_COOKIE } from "@/modules/cart/identity-signal";
+const customer = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  headers: vi.fn(),
+  set: vi.fn<
+    (name: string, value: string, options: Record<string, unknown>) => void
+  >(),
+}));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error("redirect:" + url);
@@ -13,12 +20,30 @@ vi.mock("@/modules/customers", () => ({
 }));
 vi.mock("next-auth", () => ({ AuthError: class AuthError extends Error {} }));
 import { AuthError } from "next-auth";
-vi.mock("next/headers", () => ({ headers: customer.headers }));
+vi.mock("next/headers", () => ({
+  headers: customer.headers,
+  cookies: async () => ({ set: customer.set }),
+}));
 import { verifyOtpAction } from "@/app/[locale]/commerce-actions";
 beforeEach(() => {
   customer.signIn.mockReset();
   customer.headers.mockReset().mockResolvedValue(new Headers());
+  customer.set.mockReset().mockImplementation((name, value, options) => {
+    // This fixture permits only invalidation metadata. It cannot create, replace
+    // or forge an Auth.js/cart credential, and the original redirect/OTP asserts
+    // below still exercise the real action and failure handling.
+    expect(name).toBe(CART_IDENTITY_COOKIE);
+    expect(value).toMatch(/^[a-f0-9]{64}$/);
+    expect(options).toMatchObject({
+      httpOnly: false,
+      sameSite: "lax",
+      path: "/",
+      maxAge: 2592000,
+    });
+    expect(customer.signIn).toHaveBeenCalledTimes(1);
+  });
 });
+afterEach(() => expect(customer.set).toHaveBeenCalledTimes(1));
 it("omits missing credentials so Auth.js URLSearchParams cannot turn them into 'undefined'", async () => {
   const data = new FormData();
   data.set("challengeId", "challenge");

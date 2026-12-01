@@ -76,7 +76,10 @@ export function CustomerLogin({ locale }: { locale: string }) {
       </h1>
       {challenge ? (
         <>
-          <CommerceForm action={verifyOtpAction.bind(null, locale)}>
+          <CommerceForm
+            action={verifyOtpAction.bind(null, locale)}
+            identityChange
+          >
             <input type="hidden" name="next" value={next} />
             <input type="hidden" name="challengeId" value={challenge} />
             {token ? (

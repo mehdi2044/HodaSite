@@ -29,7 +29,11 @@ import { submitReceipt } from "@/modules/payments";
 import { CommerceError } from "@/modules/orders";
 import { couponCodesInputSchema } from "@/modules/promotions/coupon-contracts";
 
+import type { CartBadgeSnapshot } from "@/modules/cart/badge-contract";
+import { signalCartIdentityResponse } from "@/modules/cart/identity-server";
+
 type Result = {
+  cartSnapshot?: CartBadgeSnapshot;
   error?: string;
   url?: string;
   ok?: boolean;
@@ -49,14 +53,14 @@ async function safe(work: () => Promise<Result>): Promise<Result> {
 export async function updateCartAction(locale: string, form: FormData) {
   return safe(async () => {
     const l = localeSchema.parse(locale);
-    await changeCart(
+    const cartSnapshot = await changeCart(
       l,
       z.string().min(1).parse(form.get("variantId")),
       z.coerce.number().int().min(0).max(100).parse(form.get("quantity")),
       form.get("mode") === "add",
     );
     revalidatePath(`/${l}/cart`);
-    return { ok: true };
+    return { ok: true, cartSnapshot };
   });
 }
 export async function addLookAction(locale: string, form: FormData) {
@@ -64,21 +68,21 @@ export async function addLookAction(locale: string, form: FormData) {
     const l = localeSchema.parse(locale);
     const { market } = await getRequestContext(l);
     const { addPreparedLook } = await import("@/modules/outfits");
-    await addPreparedLook(
+    const cartSnapshot = await addPreparedLook(
       l,
       market.id,
       z.string().min(1).max(100).parse(form.get("lookId")),
       form.getAll("variantId"),
     );
     revalidatePath(`/${l}/cart`);
-    return { ok: true };
+    return { ok: true, cartSnapshot };
   });
 }
 export async function switchCartAction(locale: string) {
   return safe(async () => {
-    await changeCartMarket(localeSchema.parse(locale));
+    const cartSnapshot = await changeCartMarket(localeSchema.parse(locale));
     revalidatePath(`/${locale}/cart`);
-    return { ok: true };
+    return { ok: true, cartSnapshot };
   });
 }
 export async function saveAddressAction(locale: string, form: FormData) {
@@ -144,18 +148,22 @@ export async function requestOtpAction(locale: string, form: FormData) {
 export async function verifyOtpAction(locale: string, form: FormData) {
   const result = await safe(async () => {
     const l = localeSchema.parse(locale);
-    await customerSignIn("customer-otp", {
-      challengeId: form.get("challengeId"),
-      ...(form.has("token")
-        ? { token: z.string().min(1).max(100).parse(form.get("token")) }
-        : {
-            code: z
-              .string()
-              .regex(/^\d{6}$/)
-              .parse(form.get("code")),
-          }),
-      redirect: false,
-    });
+    try {
+      await customerSignIn("customer-otp", {
+        challengeId: form.get("challengeId"),
+        ...(form.has("token")
+          ? { token: z.string().min(1).max(100).parse(form.get("token")) }
+          : {
+              code: z
+                .string()
+                .regex(/^\d{6}$/)
+                .parse(form.get("code")),
+            }),
+        redirect: false,
+      });
+    } finally {
+      await signalCartIdentityResponse();
+    }
     const next = String(form.get("next") ?? "");
     return {
       url: customerReturnPath(
@@ -175,7 +183,11 @@ export async function logoutCustomerAction(locale: string) {
   for (const c of jar.getAll())
     if (c.name === CART_COOKIE || c.name.startsWith("hoda.order."))
       jar.delete(c.name);
-  await customerSignOut({ redirectTo: `/${localeSchema.parse(locale)}` });
+  try {
+    await customerSignOut({ redirectTo: `/${localeSchema.parse(locale)}` });
+  } finally {
+    await signalCartIdentityResponse();
+  }
 }
 export async function uploadReceiptAction(
   locale: string,
@@ -319,11 +331,11 @@ export async function addSceneAction(locale: string, form: FormData) {
     const l = localeSchema.parse(locale);
     const { addShoppableScene } =
       await import("@/modules/content/scenes/purchase");
-    await addShoppableScene(l, {
+    const cartSnapshot = await addShoppableScene(l, {
       sceneId: String(form.get("sceneId") ?? ""),
       variantIds: form.getAll("variantId").map(String),
     });
     revalidatePath(`/${l}/cart`);
-    return { ok: true };
+    return { ok: true, cartSnapshot };
   });
 }

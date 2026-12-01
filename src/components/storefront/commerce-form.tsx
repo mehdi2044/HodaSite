@@ -4,7 +4,15 @@ import { useActionState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { isRedirectError } from "next/dist/client/components/redirect-error";
 import { useTranslations } from "next-intl";
+import {
+  beginCartIdentityChange,
+  finishCartIdentityChange,
+  captureCartBadgeMutation,
+  publishCartBadge,
+} from "./cart-badge-store";
+import type { CartBadgeSnapshot } from "@/modules/cart/badge-contract";
 export type CommerceResult = {
+  cartSnapshot?: CartBadgeSnapshot;
   error?: string;
   url?: string;
   ok?: boolean;
@@ -14,21 +22,30 @@ export function CommerceForm({
   action,
   children,
   className = "grid gap-4",
+  identityChange = false,
 }: {
   action: (form: FormData) => Promise<CommerceResult>;
   children: React.ReactNode;
   className?: string;
+  identityChange?: boolean;
 }) {
   const online = useOnline(),
     pwa = useTranslations("pwa");
   const [state, submit, pending] = useActionState(
       async (_: CommerceResult, form: FormData) => {
         if (!navigator.onLine) return { error: "OFFLINE" };
+        const ticket = captureCartBadgeMutation();
+        if (identityChange) beginCartIdentityChange();
         try {
-          return await action(form);
+          const result = await action(form);
+          if (result.ok && result.cartSnapshot)
+            publishCartBadge(result.cartSnapshot, ticket);
+          return result;
         } catch (error) {
           if (isRedirectError(error)) throw error;
           return { error: "REQUEST_FAILED" };
+        } finally {
+          if (identityChange) finishCartIdentityChange();
         }
       },
       {},

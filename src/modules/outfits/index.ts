@@ -255,7 +255,7 @@ export async function addPreparedLook(
   )
     throw new CommerceError("VALIDATION");
   const { addCartItems } = await import("@/modules/cart");
-  await addCartItems(locale, variantIds);
+  return addCartItems(locale, variantIds);
 }
 
 export async function validateLookReferences(

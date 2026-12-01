@@ -9,6 +9,8 @@ import { quoteCart } from "@/modules/fees";
 import { CommerceError } from "@/modules/orders";
 import { withMutation } from "@/lib/mutation-gate";
 
+import { committedCartBadge } from "./badge-server";
+
 export const CART_COOKIE = "hoda.cart";
 export async function readCart() {
   const token = (await cookies()).get(CART_COOKIE)?.value;
@@ -71,7 +73,7 @@ export async function addSceneCartItems(
   return changeCartBatch(
     locale,
     variantIds.map((variantId) => ({ variantId, quantity: 1 })),
-    true,
+    false,
     validate,
   );
 }
@@ -121,9 +123,13 @@ async function changeCartBatch(
           market: true,
         },
       });
+      // Pair display identity with the already-committed empty cart cookie too.
+      // If the item transaction rolls back, the valid empty cart remains readable.
+      // No quantity is published to the client before the item COMMIT.
+      await committedCartBadge(cart, market.id);
     }
     const cartId = cart.id;
-    await db.$transaction(async (tx) => {
+    const saved = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Cart" WHERE id=${cartId} FOR UPDATE`;
       const latest = await tx.cart.findUniqueOrThrow({
         where: { id: cartId },
@@ -148,14 +154,25 @@ async function changeCartBatch(
         }));
       const updates = changes.map(({ variantId, quantity }) => {
         const old = latest.items.find((item) => item.variantId === variantId);
-        const next = add ? (old?.quantity ?? 0) + quantity : quantity;
+        // A scene means one of each selected variant. Keep any quantity the
+        // customer already chose in the cart, including on a repeated request.
+        const next = validate
+          ? Math.max(old?.quantity ?? 0, quantity)
+          : add
+            ? (old?.quantity ?? 0) + quantity
+            : quantity;
         if (next > 100) throw new CommerceError("INVALID_QUANTITY");
         if (next) proposed.push({ variantId, quantity: next });
-        return { variantId, next };
+        return { variantId, next, unchanged: next === (old?.quantity ?? 0) };
       });
       if (proposed.length > 100) throw new CommerceError("CART_LIMIT");
       if (proposed.length)
-        await quoteCart({ marketId: latest.marketId, locale, items: proposed });
+        await quoteCart(
+          { marketId: latest.marketId, locale, items: proposed },
+          { tx, lockPromotions: false },
+        );
+      if (validate && updates.every((update) => update.unchanged))
+        return latest;
       for (const { variantId, next } of updates) {
         if (next)
           await tx.cartItem.upsert({
@@ -165,20 +182,22 @@ async function changeCartBatch(
           });
         else await tx.cartItem.deleteMany({ where: { cartId, variantId } });
       }
-      await tx.cart.update({
+      return tx.cart.update({
         where: { id: cartId },
         data: { revision: { increment: 1 } },
+        include: { items: true },
       });
     });
+    return committedCartBadge(saved, market.id);
   });
 }
 export async function changeCartMarket(locale: "fa" | "tr" | "en") {
   return withMutation(async () => {
     const cart = await readCart();
-    if (!cart) return;
     const { market } = await getRequestContext(locale);
+    if (!cart) return committedCartBadge(null, market.id);
     const customer = await currentCustomer();
-    await db.$transaction(async (tx) => {
+    const saved = await db.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM "Cart" WHERE id=${cart.id} FOR UPDATE`;
       const latest = await tx.cart.findUniqueOrThrow({
         where: { id: cart.id },
@@ -188,9 +207,13 @@ export async function changeCartMarket(locale: "fa" | "tr" | "en") {
       if (latest.customerId && latest.customerId !== customer?.id)
         throw new CommerceError("FORBIDDEN");
       if (latest.items.length)
-        await quoteCart({ marketId: market.id, locale, items: latest.items });
-      await tx.cart.update({
+        await quoteCart(
+          { marketId: market.id, locale, items: latest.items },
+          { tx, lockPromotions: false },
+        );
+      return tx.cart.update({
         where: { id: cart.id },
+        include: { items: true },
         data: {
           marketId: market.id,
           currency: market.currency,
@@ -200,6 +223,7 @@ export async function changeCartMarket(locale: "fa" | "tr" | "en") {
         },
       });
     });
+    return committedCartBadge(saved, market.id);
   });
 }
 /** Address autosave cannot overwrite server-normalized coupon state. */

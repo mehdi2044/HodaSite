@@ -8,12 +8,15 @@ import { StorefrontNavigation } from "./storefront-navigation";
 import { StorefrontIcon } from "./storefront-icon";
 import Link from "next/link";
 import { Suspense } from "react";
+import { cartBadgeSnapshot } from "@/modules/cart/badge-server";
+import { readCommittedCartProjection } from "@/modules/cart/badge-read";
+import { loadedCartMatchesBadge } from "@/modules/cart/badge-contract";
 import { readCart } from "@/modules/cart";
 import { quoteSavedCart } from "@/modules/fees";
 import { currentCustomer } from "@/modules/customers";
 import { CartDrawer } from "./cart-drawer";
 import { db } from "@/lib/db";
-import type { Market } from "@/lib/request-context";
+import { marketOptions, type Market } from "@/lib/request-context";
 import { LocaleSwitcher } from "./locale-switcher";
 import { MarketSwitcher } from "./market-switcher";
 import { ResponsiveImage } from "./responsive-image";
@@ -22,6 +25,8 @@ import { getTranslations } from "next-intl/server";
 import { HeaderFrame } from "./header-frame";
 import { HeaderSearch } from "./header-search";
 import { MegaNavigation } from "./mega-navigation";
+import { cookies } from "next/headers";
+import { CART_IDENTITY_COOKIE } from "@/modules/cart/identity-signal";
 
 export async function Header({
   locale,
@@ -43,6 +48,9 @@ export async function Header({
   floatingNavigationEnabled?: boolean;
 }) {
   const safe = locale as "fa" | "tr" | "en";
+  const renderedIdentityHint = (await cookies()).get(
+    CART_IDENTITY_COOKIE,
+  )?.value;
   const [logo, desktopMenu, mobileMenu, t, departments, cart] =
     await Promise.all([
       logoMediaId
@@ -106,6 +114,10 @@ export async function Header({
         : missing),
     ];
   };
+  const badgeSnapshot = await cartBadgeSnapshot(
+    await readCommittedCartProjection(cart),
+    market.id,
+  );
   const images = await variantImages(
     cart?.items.slice(0, 5).map((item) => item.variant) ?? [],
   );
@@ -154,7 +166,7 @@ export async function Header({
                   {t("mobileStorefront.market")}
                   <MarketSwitcher
                     current={market.code}
-                    markets={markets}
+                    markets={marketOptions(markets)}
                     ariaLabel={t("mobileStorefront.market")}
                   />
                 </label>
@@ -199,14 +211,17 @@ export async function Header({
             >
               <span aria-hidden="true">♡</span>
             </Link>
-            <Link
+            <a
               href={storefrontPath(locale, market.code, "account")}
               className="moda-tool moda-account-tool"
               aria-label={t("commerce.account")}
             >
               <StorefrontIcon name="account" />
-            </Link>
+            </a>
             <CartDrawer
+              renderedIdentityHint={renderedIdentityHint}
+              snapshot={badgeSnapshot}
+              loadedRevisionReady={loadedCartMatchesBadge(cart, badgeSnapshot)}
               locale={locale}
               marketCode={market.code}
               currency={quote?.currency ?? cart?.currency ?? market.currency}
@@ -272,9 +287,9 @@ export async function Header({
           labels={{
             navigation: t("mobileStorefront.navigation"),
             home: t("mobileStorefront.home"),
-            search: t("catalog.search"),
+            more: t("mobileStorefront.more"),
+            shortFitting: t("mobileStorefront.fitting"),
             cart: t("commerce.cart"),
-            account: t("commerce.account"),
             category: t("instantFitting.dockCategory"),
             product: t("instantFitting.dockProduct"),
             fitting: t("instantFitting.dockFitting"),

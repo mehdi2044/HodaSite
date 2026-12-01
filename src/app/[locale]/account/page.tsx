@@ -7,6 +7,7 @@ import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
 import { currentCustomer } from "@/modules/customers";
 import { CommerceForm } from "@/components/storefront/commerce-form";
+import { CartIdentityForm } from "@/components/storefront/cart-identity-form";
 import { AccountOverview } from "@/components/storefront/account-overview";
 import { AccountPresentation } from "@/components/storefront/account-presentation";
 import {
@@ -87,9 +88,9 @@ export default async function AccountPage({
     >
       <div className="flex flex-wrap gap-3 items-center justify-between">
         <h1 className="text-3xl font-semibold">{t("account")}</h1>
-        <form action={logoutCustomerAction.bind(null, locale)}>
+        <CartIdentityForm action={logoutCustomerAction.bind(null, locale)}>
           <button className="shop-text-button underline">{t("logout")}</button>
-        </form>
+        </CartIdentityForm>
       </div>
       {!customer.firstName && <AccountProgress step={3} />}
       <AccountOverview

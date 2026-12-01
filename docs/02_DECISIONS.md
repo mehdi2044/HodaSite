@@ -1,5 +1,74 @@
 # تصمیم‌های قطعی پروژه (Architecture Decision Records) — v1.2.1
 
+### D74 clarification — owner-authorized local identity display (2026-11-26)
+
+The owner explicitly authorizes the isolated identity-switch correction in the
+current task. The supplied Issue41 reference7204359807 returns404; no content is
+invented for it. See phases/phase-cart-identity-correction.md. An active display
+projection may adopt a new context only from the existing authorized GET, with
+generation/request/route and cookie guards. RSC is drawer data, not authority to
+restore a retired identity. Auth-form invalidations contain no data. A nonsecret
+opaque response cookie signals existing Auth.js completion before RSC; it never
+authorizes a cart. Cookie Store plus a bounded local-cookie observation fallback
+does not retry GET or change auth strategy, permissions, HttpOnly cookies, HMAC,
+session versions, money, schema, pool, timeouts or checkout. D70 remains open.
+
+### D74 local read-boundary clarification — cross-tab badge (2026-11-26)
+
+The first local candidate's delayed-response trace demonstrates that a read
+Server Action waits behind an unresolved mutation in Next's client action queue.
+It cannot reconcile a newer commit from another tab while that response is held.
+Within the existing owner-authorized badge/session/race scope, replace only this
+read transport with GET /api/cart/badge: a narrowly scoped read-only projection
+delegating to the existing cookie/session-authorized cart reader and snapshot.
+This is the single public read API for this projection, not a second cart system.
+It accepts a validated locale and active market from configuration, never a cart
+ID, customer identity or quantity. The read projection selects revision and
+item quantities in one PostgreSQL MVCC statement; the existing reader's separate
+relation queries are not used as an atomic badge snapshot. Header checks loaded
+drawer rows against that projection and stays pending on a mismatch. Uses
+private/no-store and same-origin resource
+policy; writes no cookies or database rows. Mutations remain existing Server
+Actions with snapshots issued after native COMMIT. No money, auth strategy,
+schema, isolation, pool or retry policy changes. The initial failed race and
+all earlier evidence remain. D70 and all local-only restrictions remain active.
+
+### D74 / D81 local amendment — H6-CURATED-1 and committed badge (2026-11-26)
+
+Owner approval: https://github.com/mehdi2044/HodaSite/issues/41#issuecomment-7187256149
+
+Preserve the current ten-block Curated order through a versioned H6 contract;
+retain historical PHOTO and G3/H1/H11. Return scope/context, revision and actual
+quantity after native cart COMMIT. Display snapshots do not grant authority.
+Revision ordering applies within scope only. A nonsecret opaque display-scope
+cookie disambiguates first-cart response races; the existing cart token remains
+HttpOnly. Cross-tab messages invalidate only and require an authorized server
+read. Stale drawer data remains pending until its matching revision arrives.
+No schema, auth strategy, transaction isolation, money or inventory rule change.
+Independent local worktree/database/media only; no push, PR, main or release.
+D70 and historical failures remain open. See phases/phase-pr90-h6-cart-badge.md.
+
+### D81 amendment — local versioned fidelity contracts (2026-11-25)
+
+Owner approval in Issue41 comment7169164440 follows Vee's design assessment
+comment7168914445. For the isolated PR90 candidate only, compact Footer G3
+uses its responsive290px contract; Hero H1 measures actual Scrollport client
+bounds; H11 distinguishes PHOTO full-bleed from contained CuratedShop using
+semantic DOM hooks. Replace these three measured contracts with documented v2
+and real positive/negative tests; retain v1 for historical prototype inspection.
+All other146 measurement identities and stage completeness checks remain.
+No design, CSS, catalog, money, media/geometry or schema change is authorized
+without demonstrated necessity. Same-data/route/locale/viewport full-content
+captures must account for the internal scroll container. This does not authorize
+push, new CI, PR state changes, merge, main changes or public deployment.
+See design/moda4-redesign/FIDELITY_CONTRACT_V2.md. D70 remains open.
+
+### Next.js 16 and Living Rail acceptance candidate — D82 (2026-11-17)
+
+Mehdi requested a local comparison and acceptance preview for Next.js 16.4.6 and React 19.3.1 on the approved Living Rail lineage. D02 remains the production baseline. Record the dependency pins, cache-expiration behavior and production-build options in the candidate. Check URL normalization, middleware, authentication, catalog, editorial publication, fitting and the full purchase flow on a separate PostgreSQL copy and media path.
+
+This candidate adds no schema migration or existing-data backfill. Revert by selecting the previous application artifact. Keep all existing previews running. Promotion remains subject to the owner's review and the D70 gates.
+
 ### MODA4 composition and measured fidelity — D81 (2026-10-16)
 
 Owner instruction in PR77's FIDELITY_HANDOFF_FA.md is accepted before presentation changes. D77 font roles remain unchanged: Manrope display, Inter UI/prices, Vazirmatn Persian; approved outlined brand asset remains. FIDELITY_SPEC.md is the binding presentation contract, followed by its unchanged measured rules and prototype/source/template.html values. Preserve all catalog/market/CMS/cart/instant-wardrobe/profile capabilities, authorization, accessibility and reduced motion.

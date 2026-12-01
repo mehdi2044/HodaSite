@@ -17,6 +17,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
+import {
+  CONTRACT_VERSION,
+  measureFooter,
+  measureHero,
+  measureShop,
+} from "./contracts-v2";
+import { measureH6 } from "./h6-contract";
+import { captureFullStorefront } from "../helpers/full-storefront-capture";
 
 const TARGET =
   process.env.MODA4_FIDELITY_TARGET === "prototype" ? "prototype" : "app";
@@ -57,6 +65,7 @@ const OUT = path.join(ROOT, "test-results/moda4-fidelity", TARGET);
  */
 const DISPLAY_FONT = "Manrope";
 type Result = {
+  contractVersion?: string;
   page: string;
   viewport: string;
   id: string;
@@ -105,6 +114,49 @@ async function rule(
   let pass = false;
   let detail = "";
   try {
+    // Owner approval7169164440 versions only these three contracts. Keep the
+    // exact v1 functions below executable for the historical prototype target.
+    const versionedRules: Record<
+      string,
+      [string, (page: Page) => Promise<{ pass: boolean; detail: string }>]
+    > = {
+      G3: [
+        "compact footer 290px: asset, ratio, contrast, clipping and controls",
+        measureFooter,
+      ],
+      H1: ["Hero fills actual Scrollport client bounds", measureHero],
+      H11: ["semantic PHOTO full-bleed / curated contained Shop", measureShop],
+    };
+    const versioned = TARGET === "app" ? versionedRules[id] : undefined;
+    if (TARGET === "app" && id === "H6") {
+      results.push({
+        ...ctx,
+        id,
+        rule: "versioned CMS-profile section order",
+        ...(await measureH6(page)),
+      });
+      return;
+    }
+    if (versioned) {
+      const [description, measure] = versioned;
+      let verdict;
+      try {
+        verdict = await measure(page);
+      } catch (error) {
+        verdict = {
+          pass: false,
+          detail: "measurement error: " + String(error),
+        };
+      }
+      results.push({
+        ...ctx,
+        id,
+        rule: description,
+        ...verdict,
+        contractVersion: CONTRACT_VERSION,
+      });
+      return;
+    }
     [pass, detail] = await page.evaluate(fn, page.viewportSize()!.width);
   } catch (e) {
     detail = "evaluation error: " + String(e).slice(0, 160);
@@ -134,10 +186,10 @@ for (const vp of VIEWPORTS) {
           document.documentElement.dataset.moda4TestFont = f;
         }, DISPLAY_FONT);
         fs.mkdirSync(OUT, { recursive: true });
-        await page.screenshot({
-          path: path.join(OUT, `${name}-${vp.width}.png`),
-          fullPage: true,
-        });
+        await captureFullStorefront(
+          page,
+          path.join(OUT, `${name}-${vp.width}.png`),
+        );
 
         // ---------- global ----------
         await rule(

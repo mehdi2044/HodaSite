@@ -1,4 +1,4 @@
-// Enforce cumulative FID steps without changing the 146 normative measurements.
+// Same 146 identities; G3/H1/H11 use owner-approved versioned v2 contracts.
 // Until FID-6, the full suite also reports later-stage failures. A crash, missing
 // measurement, regression below the baseline, or any active-stage failure is fatal.
 import fs from "node:fs";
@@ -36,6 +36,27 @@ for (const r of rows) {
   const key = `${r.page}/${r.viewport}/${r.id}`;
   if (keys.has(key)) throw Error(`Duplicate measurement ${key}`);
   keys.add(key);
+  const suffix = {
+    home: /^H(?:[1-9]|1[0-6])$/,
+    women: /^C1$/,
+    kids: /^(?:C1|K[12])$/,
+    product: /^P[12]$/,
+    fitting: /^F[12]$/,
+    account: /^A1$/,
+  }[r.page];
+  if (!/^G[1-8]$/.test(r.id) && !suffix.test(r.id))
+    throw Error(`Unknown measurement ${key}`);
+  if (
+    r.page === "home" &&
+    r.id === "H6" &&
+    !["H6-CURATED-1", "H6-PHOTO-1"].includes(r.contractVersion)
+  )
+    throw Error(`Missing/stale H6 contract version ${key}`);
+  if (
+    (r.id === "G3" || (r.page === "home" && ["H1", "H11"].includes(r.id))) &&
+    r.contractVersion !== "moda4-owner-20261125-v2"
+  )
+    throw Error(`Missing/stale contract version ${key}`);
 }
 for (const [page, count] of Object.entries(counts))
   for (const viewport of ["desktop", "mobile"]) {
@@ -53,7 +74,7 @@ const active = rows.filter(
 const failed = active.filter((r) => !r.pass);
 const passed = rows.filter((r) => r.pass).length;
 console.log(
-  `Full unchanged contract: ${passed}/146. FID-${phase}: ${active.length - failed.length}/${active.length}.`,
+  `Full contract moda4-owner-20261125-v2: ${passed}/146. FID-${phase}: ${active.length - failed.length}/${active.length}.`,
 );
 if (passed < 44 || failed.length)
   throw Error(

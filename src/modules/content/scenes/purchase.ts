@@ -21,7 +21,7 @@ export async function addShoppableScene(
     .object({ sceneId: id, variantIds: z.array(id).min(1).max(12) })
     .strict()
     .parse(raw);
-  await addSceneCartItems(locale, input.variantIds, async (tx, marketId) => {
+  return addSceneCartItems(locale, input.variantIds, async (tx, marketId) => {
     // Freeze both fallback scopes before selecting a published composition.
     for (const key of ["homepage:global", `homepage:market:${marketId}`].sort())
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext(${key}))::text`;
