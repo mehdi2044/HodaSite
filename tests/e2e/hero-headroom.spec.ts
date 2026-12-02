@@ -1,3 +1,4 @@
+import { resetStorefrontScroll } from "./helpers/storefront-scroll";
 import { expect, test } from "@playwright/test";
 import { fillAdminMfa } from "./helpers/admin-mfa";
 
@@ -22,6 +23,7 @@ for (const [locale, market] of [
       await expect(tabs).toHaveCount(4);
       for (let index = 0; index < 4; index++) {
         await tabs.nth(index).click();
+        await resetStorefrontScroll(page);
         const slide = hero.locator("[data-moda4=hero-slide]:visible");
         await expect(slide).toHaveAttribute("data-slide", String(index));
         await expect(slide).toHaveAttribute(
@@ -72,6 +74,11 @@ for (const [locale, market] of [
           .locator(".m4-strip button:visible, .scene-pin:visible")
           .first();
         const sheet = slide.locator("details.moda-scene-purchase");
+        // Desktop may omit an occluded pin. Its first visible control can
+        // therefore address a different garment than the first form row.
+        const pieceId = await chip.getAttribute("aria-controls");
+        expect(pieceId).toBeTruthy();
+        const size = sheet.locator(`[id="${pieceId}"] select`);
         for (const activate of [
           () => chip.tap(),
           () => chip.click(),
@@ -79,7 +86,7 @@ for (const [locale, market] of [
         ]) {
           await activate();
           await expect(sheet).toHaveAttribute("open", "");
-          await expect(sheet.locator("select").first()).toBeFocused();
+          await expect(size).toBeFocused();
           await sheet.locator("summary").press("Enter");
           await expect(sheet).not.toHaveAttribute("open", "");
           await expect(page).toHaveURL(new RegExp(`/${locale}/m/${market}$`));
@@ -216,6 +223,7 @@ for (const [locale, market] of [
       const tabs = hero.locator(".moda-carousel-tabs > button");
       for (let index = 0; index < 4; index++) {
         await tabs.nth(index).click();
+        await resetStorefrontScroll(page);
         await page.locator(".storefront-skip-link").focus();
         await page.keyboard.press("Control+Home");
         await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);

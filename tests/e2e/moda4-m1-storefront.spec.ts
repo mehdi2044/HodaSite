@@ -103,7 +103,8 @@ for (const { locale, market, product, copy } of markets) {
       await page.setViewportSize({ width, height: 900 });
       await page.goto(`/${locale}/m/${market}`);
       const footer = page.locator('[data-moda4="footer"]');
-      const top = footer.locator(".moda-footer-top");
+      // The compact v2 footer aligns the brand column (logo + newsletter) with navigation.
+      const top = footer.locator(".moda-footer-brand");
       const links = footer.locator(".moda-footer-links");
       const groups = footer.locator(".moda-footer-groups > li");
       await expect(groups).toHaveCount(4);
@@ -123,7 +124,7 @@ for (const { locale, market, product, copy } of markets) {
       ).toBeLessThanOrEqual(width);
       const newsletterBounds = (await top.boundingBox())!;
       const navBounds = (await links.boundingBox())!;
-      if (width <= 768) {
+      if (width < 768) {
         expect(newsletterBounds.y + newsletterBounds.height).toBeLessThan(
           navBounds.y,
         );

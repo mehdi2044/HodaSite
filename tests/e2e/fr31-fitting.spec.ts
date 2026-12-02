@@ -18,7 +18,7 @@ test("FR3.1 locates all three accessories on four models on desktop and mobile",
   const stage = room.locator('[data-moda4="tryon-stage"]');
   const receipt = room.getByRole("region", { name: labels.receiptTitle });
   const dock = page.locator(".moda-fr31-dock");
-  await expect(dock.locator('a[aria-current="page"]')).toHaveText(
+  await expect(dock.locator('a[aria-current="page"]:visible')).toHaveText(
     labels.dockFitting,
   );
   await expect(dock.getByRole("link")).toHaveCount(6);
@@ -106,6 +106,12 @@ test("FR3.1 dock opens real category and product with correct active state", asy
 }) => {
   await page.goto("/fa/fitting-room?market=IR");
   const dock = page.getByTestId("mobile-bottom-navigation");
+  const openMore = async () => {
+    const more = dock.locator("details.storefront-dock-more");
+    await expect(more).toBeVisible();
+    if ((await more.getAttribute("open")) === null)
+      await more.locator("summary").click();
+  };
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
   const product = dock.getByRole("link", { name: "محصول", exact: true });
   await expect(product).toHaveAttribute("href", /#instant-gallery$/);
@@ -114,21 +120,31 @@ test("FR3.1 dock opens real category and product with correct active state", asy
   const selected = await product.getAttribute("href");
   await dock.getByRole("link", { name: "دسته", exact: true }).click();
   await expect(page).toHaveURL(/\/c\//);
-  await expect(dock.locator('a[aria-current="page"]')).toHaveText("دسته");
+  await expect(dock.locator('a[aria-current="page"]:visible')).toHaveText(
+    "دسته",
+  );
   // Public catalog pages do not silently reuse an old fitting selection.
+  await openMore();
   await expect(product).toHaveAttribute("href", "/fa/search?market=IR");
   await dock.getByRole("link", { name: "اتاق پرو", exact: true }).click();
   await expect(product).toHaveAttribute("href", selected!);
   await product.click();
   await expect(page).toHaveURL(/\/p\//);
-  await expect(dock.locator('a[aria-current="page"]')).toHaveText("محصول");
+  await openMore();
+  await expect(dock.locator('a[aria-current="page"]:visible')).toHaveText(
+    "محصول",
+  );
   for (const [name, route] of [
     ["خانه", /\/fa\/m\/IR$/],
     ["ورود / ثبت‌نام", /\/account\/login/],
   ] as const) {
+    if (name === "ورود / ثبت‌نام") await openMore();
     await dock.getByRole("link", { name, exact: true }).click();
     await expect(page).toHaveURL(route);
-    await expect(dock.locator('a[aria-current="page"]')).toHaveText(name);
+    if (name === "ورود / ثبت‌نام") await openMore();
+    await expect(dock.locator('a[aria-current="page"]:visible')).toHaveText(
+      name,
+    );
   }
   await expect(dock.getByRole("link", { name: "پروفایل" })).toHaveAttribute(
     "href",

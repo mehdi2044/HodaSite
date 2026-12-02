@@ -140,7 +140,7 @@ for (const [locale, market, labels] of [
       await expect(departments).toBeVisible();
     }
     const nav = page.getByTestId("mobile-bottom-navigation");
-    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
+    await expect(nav.locator('[aria-current="page"]:visible')).toHaveAttribute(
       "href",
       `/${locale}/m/${market}`,
     );
@@ -160,7 +160,10 @@ for (const [locale, market, labels] of [
     const productPath = new URL(productHref!, page.url()).pathname;
     await product.click();
     await expect(page).toHaveURL((url) => url.pathname === productPath);
-    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
+    // On product pages the active product destination lives in the compact
+    // dock's More menu. Open it as a user would before testing its target.
+    await nav.locator("details.storefront-dock-more summary").click();
+    await expect(nav.locator('[aria-current="page"]:visible')).toHaveAttribute(
       "href",
       new RegExp(`^${productPath}(?:\\?|$)`),
     );

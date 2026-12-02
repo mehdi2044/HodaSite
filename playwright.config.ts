@@ -17,6 +17,10 @@ const ciServer =
 
 export default defineConfig({
   testDir: "tests/e2e",
+  // The exact MODA4 asset/seed contract runs in the required fidelity job,
+  // against its untouched seed DB. Admin media tests intentionally replace
+  // the merchant logo in this general-purpose browser database.
+  testIgnore: "**/fidelity-contracts-v2.spec.ts",
   // Some specs toggle server-global maintenance state; run serially in every environment so
   // that global state is never shared across parallel workers.
   workers: 1,

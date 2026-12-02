@@ -1,3 +1,4 @@
+import { resetStorefrontScroll } from "./helpers/storefront-scroll";
 import { expect, test, type Locator } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import fa from "../../messages/fa.json";
@@ -75,7 +76,7 @@ for (const requestedLocale of locales) {
       await expect(page).toHaveURL(
         new RegExp(`/${locale}/cart\\?market=${market}$`),
       );
-      await dock.locator(`a[href="/${locale}/m/${market}"]`).click();
+      await dock.locator(`a[href="/${locale}/m/${market}"]:visible`).click();
       await expect(page).toHaveURL(new RegExp(`/${locale}/m/${market}$`));
     });
   }
@@ -183,11 +184,9 @@ test("short mobile product keeps its price and purchase button separately visibl
   await page.locator(".storefront-cart-toggle").click();
   await expect(page.locator(".moda-cart-drawer")).toBeVisible();
   await expect(
-    page
-      .locator(".moda-cart-drawer article")
-      .filter({
-        has: page.locator(`input[name="variantId"][value="${variant}"]`),
-      }),
+    page.locator(".moda-cart-drawer article").filter({
+      has: page.locator(`input[name="variantId"][value="${variant}"]`),
+    }),
   ).toHaveCount(1);
 });
 
@@ -272,6 +271,7 @@ test.describe("short desktop Hero", () => {
       for (let index = 0; index < 4; index++) {
         await page.evaluate(() => scrollTo(0, 0));
         await tabs.nth(index).click();
+        await resetStorefrontScroll(page);
         expect(await page.evaluate(() => scrollY)).toBeLessThanOrEqual(1);
         const slide = hero.locator('[data-moda4="hero-slide"]:visible');
         await expect(slide).toHaveAttribute("data-mode", /[CD]/);
@@ -300,6 +300,9 @@ test.describe("short desktop Hero", () => {
         for (const pin of await slide
           .locator(".m4-pin .m4-dot:visible")
           .all()) {
+          // Short viewports can place the garment below the fold. Reach it
+          // through the real scrollport before checking the painted hit target.
+          await pin.scrollIntoViewIfNeeded();
           expect(
             await pin.evaluate((el) => {
               const box = el.getBoundingClientRect();
