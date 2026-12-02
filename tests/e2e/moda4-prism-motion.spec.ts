@@ -14,7 +14,7 @@ test("the four-world prism crosses its seam by one face in either direction", as
   const orbit = prism.locator('[data-moda4="worlds-prism"]');
   const faceButtons = prism.locator(".moda-carousel-tabs button");
   const faces = orbit.locator('[data-moda4="worlds-face"]');
-  const category = prism.locator(".moda-prism-links a:visible");
+  const category = prism.locator('.moda-prism-links a[href*="/c/"]:visible');
   await expect(faceButtons).toHaveCount(4);
   await expect(prism).toHaveAttribute("data-reduced", "true");
   await expect(prism).toHaveAttribute("data-running", "false");
@@ -24,11 +24,10 @@ test("the four-world prism crosses its seam by one face in either direction", as
 
   const firstUrl = await category.getAttribute("href");
   expect(firstUrl).toMatch(/^\/fa\/m\/IR\/c\//);
-  const previous = prism.getByRole("button", {
-    name: fa.modaHomepage.previous,
-  });
-  const next = prism.getByRole("button", { name: fa.modaHomepage.next });
-  await previous.press("Enter");
+  // Mobile hides the desktop arrow buttons. Exercise the focusable prism's
+  // real keyboard controls; ArrowRight means previous in Persian RTL.
+  const stage = prism.locator(".moda-carousel-stage");
+  await stage.press("ArrowRight");
   await expect(faceButtons.last()).toHaveAttribute("aria-pressed", "true");
   await expect(orbit).toHaveCSS("transform-style", "preserve-3d");
   await expect(orbit).toHaveAttribute("style", /rotateY\(90deg\)/);
@@ -37,7 +36,7 @@ test("the four-world prism crosses its seam by one face in either direction", as
   expect(lastUrl).toMatch(/^\/fa\/m\/IR\/c\//);
   expect(lastUrl).not.toBe(firstUrl);
 
-  await next.press("Enter");
+  await stage.press("ArrowLeft");
   await expect(orbit).toHaveAttribute("style", /rotateY\(0deg\)/);
   await expect(category).toHaveAttribute("href", firstUrl!);
   await faceButtons.last().press("Enter");
@@ -73,7 +72,7 @@ test.describe("mouse and sequential movement", () => {
     const previous = prism.getByRole("button", {
       name: fa.modaHomepage.previous,
     });
-    const link = prism.locator(".moda-prism-links a:visible");
+    const link = prism.locator('.moda-prism-links a[href*="/c/"]:visible');
     await buttons.first().click();
     const origin = await orbit.evaluate((node) =>
       Number(
@@ -108,7 +107,8 @@ test.describe("mouse and sequential movement", () => {
     const y = bounds.y + bounds.height / 2;
     await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x - 90, y, { steps: 8 });
+    // Persian RTL: a rightward swipe advances in the same order as Next.
+    await page.mouse.move(x + 90, y, { steps: 8 });
     await page.mouse.up();
     await expect(buttons.first()).toHaveAttribute("aria-pressed", "true");
     await expect(orbit).toHaveAttribute(
@@ -134,7 +134,7 @@ test("mobile touch swipe changes the visible prism face", async ({
   const faceLink = orbit.locator('[aria-hidden="false"] a');
   await faceLink.scrollIntoViewIfNeeded();
   const bounds = (await faceLink.boundingBox())!;
-  const x = bounds.x + bounds.width * 0.66;
+  const x = bounds.x + bounds.width * 0.33;
   const y = bounds.y + bounds.height / 2;
   const session = await page.context().newCDPSession(page);
   try {
@@ -142,10 +142,11 @@ test("mobile touch swipe changes the visible prism face", async ({
       type: "touchStart",
       touchPoints: [{ x, y }],
     });
+    // Keep the gesture inside the face and advance in RTL reading order.
     for (let offset = 15; offset <= 105; offset += 15)
       await session.send("Input.dispatchTouchEvent", {
         type: "touchMove",
-        touchPoints: [{ x: x - offset, y }],
+        touchPoints: [{ x: x + offset, y }],
       });
     await session.send("Input.dispatchTouchEvent", {
       type: "touchEnd",

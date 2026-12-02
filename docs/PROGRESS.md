@@ -1,3 +1,30 @@
+## PR90 CI repair follow-up — 2026-12-02
+
+The monitor's explicit CI-repair trigger starts a separate `codex/` branch/PR
+from a8 and reuses the existing local Hero-scroll correction. Browser tests now
+follow the current scrollport, garment focus target, compact dock, accessible
+carousel labels, RTL gestures and compact footer. The unchanged 24 v2 contract
+cases run in the required fidelity job's explicit seed fixture; the combined
+browser inventory stays 436. Application code and retained previews are unchanged.
+Local build/lint/typecheck and 9631 tests pass, as do 12 M4-01 and 24 v2 browser
+cases. One local admin-save deadline failure remains disclosed; no deadline is
+relaxed. Delivery and fresh head-matched CI are tracked in Issue41 and the Draft
+repair PR, separately from PR90's exact a8 delivery and independent review.
+See [repair evidence and limitations](reviews/PR90_CI_REPAIR_2026-12-02.md).
+
+## Delivered PR90 / isolated CI measurement correction — 2026-12-02
+
+Owner-authorized exact a8e935ac was pushed normally to the existing PR90 branch;
+Draft and base are preserved. Fresh run46771256173 reports fidelity failure after
+the complete146/146 contract passed: six M4-01 cases reset window instead of the
+actual storefront scrollport. An isolated test-only correction resets both; all
+six failed combinations and18 negative/positive hero-layout unit cases pass locally.
+No production layout, assertion, data or no-store change. This different commit
+is local only and requires separate Push authorization. See
+[failure evidence and limits](reviews/PR90_HERO_SCROLL_CI_2026-12-02.md).
+The independent admin navigation correction remains on its own local branch.
+Independent review, open conversations, final CI and owner acceptance remain separate.
+
 ## Local identity display correction — 2026-11-26
 
 Owner-authorized isolated task; no delivery authorization. The fresh baseline

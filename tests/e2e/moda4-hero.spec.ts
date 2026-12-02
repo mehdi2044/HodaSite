@@ -161,7 +161,7 @@ test("hero pause and resize preserve the elapsed animation frame, resume continu
     )
     .toBeGreaterThan(500);
   await hero
-    .getByRole("button", { name: en.modaHomepage.pauseShort, exact: true })
+    .getByRole("button", { name: en.modaHomepage.pause, exact: true })
     .click();
   const frozen = await progress.evaluate((el) =>
     Number(el.getAnimations()[0].currentTime),
@@ -176,7 +176,7 @@ test("hero pause and resize preserve the elapsed animation frame, resume continu
     ),
   ).toBeLessThan(30);
   await hero
-    .getByRole("button", { name: en.modaHomepage.resumeShort, exact: true })
+    .getByRole("button", { name: en.modaHomepage.resume, exact: true })
     .press("Enter");
   await expect(hero).toHaveAttribute("data-running", "true");
   const resumed = await progress.evaluate((el) =>
